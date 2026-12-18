@@ -70,9 +70,10 @@ export function integrateStep(state, masses, G, dt, method = 'rk4', softeningSq 
 }
 
 /**
- * Adaptive step via Step-Doubling on RK4 (supports RK4 only).
+ * Adaptive step via Step-Doubling on RK4 (order p = 4, supports RK4 only).
  * Compares full step vs two half steps over BOTH positions and velocities,
- * normalized by (atol + rtol * stateScale) with RMS norm and 1/15 RK4 error scaling.
+ * using separate dimensional tolerances `atolPosition` and `atolVelocity` plus `rtol`.
+ * Error norm: RMS over all 6N components of (diff / (15 * (atol + rtol * stateScale))).
  * Returns { result, err, rawErr }.
  */
 export function stepDoubling(
@@ -80,39 +81,78 @@ export function stepDoubling(
   masses,
   G,
   dt,
-  { softeningSq = SOFTENING_SQ, atol = 1e-6, rtol = 1e-6 } = {}
+  {
+    softeningSq = SOFTENING_SQ,
+    atol = 1e-6,
+    atolPosition = null,
+    atolVelocity = null,
+    rtol = 1e-6,
+  } = {}
 ) {
+  if (!state || !Array.isArray(state.pos) || !Array.isArray(state.vel)) {
+    throw new Error('Invalid state provided to stepDoubling');
+  }
+  const n = state.pos.length;
+  if (n === 0) {
+    return { result: { pos: [], vel: [] }, err: 0, rawErr: 0 };
+  }
+  if (!Number.isFinite(dt) || dt <= 0) {
+    throw new Error(`Invalid timestep dt=${dt} in stepDoubling`);
+  }
+
+  const aPos = atolPosition ?? atol;
+  const aVel = atolVelocity ?? atol;
+  if (!Number.isFinite(aPos) || aPos <= 0 || !Number.isFinite(aVel) || aVel <= 0) {
+    throw new Error(`Invalid absolute tolerances (pos=${aPos}, vel=${aVel})`);
+  }
+  if (!Number.isFinite(rtol) || rtol < 0) {
+    throw new Error(`Invalid relative tolerance rtol=${rtol}`);
+  }
+
   const full = stepRK4(state, masses, G, dt, softeningSq);
   const halfA = stepRK4(state, masses, G, dt / 2, softeningSq);
   const halfB = stepRK4(halfA, masses, G, dt / 2, softeningSq);
 
-  const n = state.pos.length;
   let normSumSq = 0;
   let rawSumSq = 0;
-  const inv15 = 1 / 15;
+  const inv15 = 1 / 15; // 1 / (2^p - 1) for RK4 (p = 4)
 
   for (let i = 0; i < n; i++) {
     for (let k = 0; k < 3; k++) {
-      const dp = (halfB.pos[i][k] - full.pos[i][k]) * inv15;
-      const dv = (halfB.vel[i][k] - full.vel[i][k]) * inv15;
+      const fp = full.pos[i][k];
+      const hp = halfB.pos[i][k];
+      const fv = full.vel[i][k];
+      const hv = halfB.vel[i][k];
+      if (!Number.isFinite(fp) || !Number.isFinite(hp) || !Number.isFinite(fv) || !Number.isFinite(hv)) {
+        return { result: halfB, err: Infinity, rawErr: Infinity };
+      }
+
+      const dp = (hp - fp) * inv15;
+      const dv = (hv - fv) * inv15;
       rawSumSq += dp * dp + dv * dv;
 
-      const scaleP = atol + rtol * Math.max(Math.abs(full.pos[i][k]), Math.abs(halfB.pos[i][k]));
-      const scaleV = atol + rtol * Math.max(Math.abs(full.vel[i][k]), Math.abs(halfB.vel[i][k]));
+      const scaleP = aPos + rtol * Math.max(Math.abs(fp), Math.abs(hp));
+      const scaleV = aVel + rtol * Math.max(Math.abs(fv), Math.abs(hv));
       normSumSq += (dp / scaleP) ** 2 + (dv / scaleV) ** 2;
     }
   }
 
-  // Normalized RMS error (accepted when err <= 1.0)
+  // Normalized RMS error across 6N phase-space components (accepted when err <= 1.0)
   const err = Math.sqrt(normSumSq / (6 * n));
   const rawErr = Math.sqrt(rawSumSq);
   return { result: halfB, err, rawErr };
 }
 
 /**
- * Bounded PI/safety-factor timestep controller for RK4 step-doubling.
+ * Proportional safety-factor timestep controller for RK4 step-doubling (order p = 4, exponent -1/(p+1) = -0.2).
  */
 export function computeNextAdaptiveDt(dt, normErr, dtMin, dtMax) {
+  if (!Number.isFinite(dtMin) || !Number.isFinite(dtMax) || dtMin <= 0 || dtMin > dtMax) {
+    throw new Error(`Invalid timestep bounds [dtMin=${dtMin}, dtMax=${dtMax}]`);
+  }
+  if (!Number.isFinite(normErr)) {
+    return dtMin;
+  }
   const safety = 0.9;
   const minFactor = 0.2;
   const maxFactor = 2.0;

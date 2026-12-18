@@ -20,11 +20,17 @@ export function computeSeparation(stateA, stateB) {
 }
 
 /**
- * Dimensionally-scaled 6N phase-space separation norm between twin systems A & B:
- * sqrt(sum_i (|dr_i|^2 + velWeight * |dv_i|^2))
+ * Dimensionless 6N phase-space separation norm between twin systems A & B:
+ * sqrt(sum_i (|dr_i / L*|^2 + |dv_i / V*|^2)), where V* = L* / T*.
  */
-export function computePhaseSpaceSeparation(stateA, stateB, velWeight = 1.0) {
+export function computePhaseSpaceSeparation(stateA, stateB, options = {}) {
   if (!stateA || !stateB || !stateA.pos || !stateB.pos) return 0;
+  const LStar = typeof options === 'number' ? 1.0 : (options.LStar || 1.0);
+  const TStar = typeof options === 'number' ? 1.0 : (options.TStar || 1.0);
+  const VStar = LStar / TStar;
+  const invL2 = 1 / (LStar * LStar);
+  const invV2 = typeof options === 'number' ? options : 1 / (VStar * VStar);
+
   let sumSq = 0;
   const len = Math.min(stateA.pos.length, stateB.pos.length);
   for (let i = 0; i < len; i++) {
@@ -38,19 +44,18 @@ export function computePhaseSpaceSeparation(stateA, stateB, velWeight = 1.0) {
     const dvx = vA[0] - vB[0];
     const dvy = vA[1] - vB[1];
     const dvz = vA[2] - vB[2];
-    sumSq += dx * dx + dy * dy + dz * dz + velWeight * (dvx * dvx + dvy * dvy + dvz * dvz);
+    sumSq += (dx * dx + dy * dy + dz * dz) * invL2 + (dvx * dvx + dvy * dvy + dvz * dvz) * invV2;
   }
   return Math.sqrt(sumSq);
 }
 
 /**
- * Benettin-style tangent-vector renormalization:
- * Rescales stateB's phase-space offset from stateA back to `targetSep`
- * while preserving the perturbation direction.
- * Returns { stateB, logFactor } where logFactor = ln(currentSep / targetSep).
+ * Benettin-style tangent-vector renormalization in dimensionless 6N phase space:
+ * Rescales stateB's offset from stateA back to `targetSep` while preserving direction.
+ * Returns { stateB, logFactor, currentSep }.
  */
-export function renormalizeTwinState(stateA, stateB, targetSep = 1e-6, velWeight = 1.0) {
-  const currentSep = computePhaseSpaceSeparation(stateA, stateB, velWeight);
+export function renormalizeTwinState(stateA, stateB, targetSep = 1e-6, scales = {}) {
+  const currentSep = computePhaseSpaceSeparation(stateA, stateB, scales);
   if (currentSep <= 0 || targetSep <= 0) {
     return { stateB, logFactor: 0, currentSep };
   }

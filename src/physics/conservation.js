@@ -1,4 +1,5 @@
 import { vAdd, vSub, vScale, vDot, vLen, vCross, SOFTENING_SQ } from './vectorMath.js';
+import { PhysicsSingularityError } from './gravity.js';
 
 /**
  * Total energy calculation (Kinetic + Gravitational Potential)
@@ -12,10 +13,15 @@ export function computeEnergy(state, masses, G = 1, softeningSq = SOFTENING_SQ) 
   for (let i = 0; i < masses.length; i++) {
     for (let j = i + 1; j < masses.length; j++) {
       const d = vSub(state.pos[j], state.pos[i]);
-      const dist = Math.sqrt(vDot(d, d) + softeningSq);
-      if (dist > 0) {
-        PE -= (G * masses[i] * masses[j]) / dist;
+      const distSq = vDot(d, d) + softeningSq;
+      if (distSq <= 0) {
+        throw new PhysicsSingularityError(
+          `Potential energy singularity: Body ${i + 1} and Body ${j + 1} overlap with softeningSq=0.`,
+          { bodyA: i, bodyB: j }
+        );
       }
+      const dist = Math.sqrt(distSq);
+      PE -= (G * masses[i] * masses[j]) / dist;
     }
   }
   return { KE, PE, total: KE + PE };

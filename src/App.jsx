@@ -7,6 +7,7 @@ import {
   computeSeparation,
   vAdd,
   integrateStep,
+  advanceSimulationFrame,
 } from './physics/index.js';
 import {
   BODY_HEX,
@@ -27,7 +28,7 @@ import { speakText, stopSpeech } from './services/speechService.js';
 import { audio } from './services/audioService.js';
 import {
   buildExportCSV,
-  buildExportJSON,
+  buildExperimentJSON,
   downloadTextFile,
   captureCanvasScreenshot,
 } from './services/exportService.js';
@@ -65,7 +66,8 @@ function makeInitialSimState(presetKey = 'solarSystem') {
     speed: 1,
     running: false,
     simTime: 0,
-    initialEnergy,
+    simAccum: 0,
+    initialEnergy: initialEnergy,
     adaptiveRejections: 0,
     trailsOn: true,
     showVectors: false,
@@ -292,6 +294,7 @@ export default function App() {
     const s = simRef.current;
     s.state = JSON.parse(JSON.stringify(s.initialState));
     s.simTime = 0;
+    s.simAccum = 0;
     s.running = false;
     s.initialEnergy = computeEnergy(s.state, s.masses, s.G, s.softeningSq ?? SOFTENING_SQ).total;
     if (trailBuffersRef.current) {
@@ -338,20 +341,16 @@ export default function App() {
   const stepOnce = useCallback(() => {
     audio.playUiBeep(560, 0.03);
     const s = simRef.current;
-    const method = s.adaptiveOn ? 'rk4' : s.integrator;
-    const softSq = s.softeningSq ?? SOFTENING_SQ;
-    s.state = integrateStep(s.state, s.masses, s.G, s.dt, method, softSq);
-    if (s.chaosOn && sysBRef.current) {
-      sysBRef.current.state = integrateStep(
-        sysBRef.current.state,
-        s.masses,
-        s.G,
-        s.dt,
-        method,
-        softSq
-      );
-    }
-    s.simTime += s.dt;
+    const prevAccum = s.simAccum || 0;
+    s.simAccum = 0;
+    s.running = true;
+    advanceSimulationFrame(s, {
+      frameDt: Math.min(0.05, s.dt / Math.max(s.speed, 1e-6)),
+      sysB: sysBRef.current,
+      maxSubsteps: s.adaptiveOn ? 16 : 1,
+    });
+    s.running = false;
+    s.simAccum = prevAccum;
     if (trailBuffersRef.current && s.trailsOn) {
       for (let i = 0; i < 3; i++) {
         const buf = trailBuffersRef.current[i];
@@ -609,8 +608,8 @@ export default function App() {
 
   const handleExportJSON = () => {
     downloadTextFile(
-      buildExportJSON(historyRef.current),
-      `three-body-telemetry-${Date.now()}.json`,
+      buildExperimentJSON(simRef.current, historyRef.current),
+      `three-body-experiment-${Date.now()}.json`,
       'application/json'
     );
   };

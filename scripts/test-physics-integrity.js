@@ -11,6 +11,7 @@ import {
   computeAccelerations,
   computePotentialAt,
   computePotentialAtCoords,
+  PhysicsSingularityError,
   computeEnergy,
   computeMomentum,
   computeAngularMomentum,
@@ -18,6 +19,7 @@ import {
   stepDoubling,
   computeNextAdaptiveDt,
   computeLagrangePoints,
+  solveCR3BPLagrange,
   computeCR3BPResidual,
   isTriangularStable,
   computePhaseSpaceSeparation,
@@ -158,10 +160,10 @@ test('Lagrange Stability Classification Follows Gascheau Criterion', () => {
   const eqPoints = computeLagrangePoints([[-1, 0, 0], [1, 0, 0], [0, 2, 0]], [1, 1, 0.001]);
   assert(!eqPoints[3].stability.includes('Linearly Stable'), 'Equal primary pair L4 must not be labeled Linearly Stable');
 
-  // Sun-Jupiter mass ratio (~1000:1) -> mu*(1-mu) < 1/27 -> Linearly Stable
+  // Sun-Jupiter mass ratio (~1000:1) -> mu*(1-mu) < 1/27 -> Linearly Stable when CR3BP circularity is verified
   assert.strictEqual(isTriangularStable(1000, 1, 0), true, 'Restricted Trojan mass ratio must be linearly stable');
-  const trojanPoints = computeLagrangePoints([[0, 0, 0], [1, 0, 0]], [1000, 1]);
-  assert(trojanPoints[3].stability.includes('Linearly Stable'), 'Trojan L4 should be labeled Linearly Stable');
+  const trojanPoints = solveCR3BPLagrange({ m1: 1000, m2: 1, p1: [0, 0, 0], p2: [1, 0, 0], isCircularVerified: true });
+  assert(trojanPoints[3].stability.includes('Linearly Stable'), 'Verified Trojan L4 should be labeled Linearly Stable');
 });
 
 test('Pair-Force Symmetry & Net Internal Force Zero', () => {
@@ -324,6 +326,59 @@ test('Adaptive RK4 Step-Doubling Error Norm & Bounded Step Controller', () => {
   assert(nextSmall >= 0.0005 && nextSmall <= 0.02, 'Next dt must stay within [dtMin, dtMax]');
   assert(nextLarge >= 0.0005 && nextLarge <= 0.02, 'Next dt must stay within [dtMin, dtMax]');
   assert(nextSmall < 0.05 && nextLarge > 0.01, 'Controller must shrink on large error and grow on small error');
+});
+
+test('Exact Overlap Singularity Policy (softeningSq = 0 throws PhysicsSingularityError)', () => {
+  const overlapPos = [[0, 0, 0], [0, 0, 0], [1, 0, 0]];
+  const masses = [1, 1, 1];
+  assert.throws(
+    () => computeAccelerations(overlapPos, masses, 1, 0),
+    (err) => err instanceof PhysicsSingularityError && err.code === 'PHYSICS_SINGULARITY',
+    'computeAccelerations must throw PhysicsSingularityError on exact overlap with softeningSq=0'
+  );
+  assert.throws(
+    () => computePotentialAt([0, 0, 0], overlapPos, masses, 1, 0),
+    (err) => err instanceof PhysicsSingularityError && err.code === 'PHYSICS_SINGULARITY',
+    'computePotentialAt must throw PhysicsSingularityError on exact overlap with softeningSq=0'
+  );
+  assert.throws(
+    () => computeEnergy({ pos: overlapPos, vel: [[0, 0, 0], [0, 0, 0], [0, 0, 0]] }, masses, 1, 0),
+    (err) => err instanceof PhysicsSingularityError && err.code === 'PHYSICS_SINGULARITY',
+    'computeEnergy must throw PhysicsSingularityError on exact overlap with softeningSq=0'
+  );
+  // With softeningSq > 0, no error is thrown
+  const softenedAcc = computeAccelerations(overlapPos, masses, 1, SOFTENING_SQ);
+  assert(softenedAcc[0].every(Number.isFinite));
+});
+
+test('CR3BP Solver Metadata, Limiting Mass Ratio & Unverified Estimate Labeling', () => {
+  const verified = solveCR3BPLagrange({
+    m1: 1000,
+    m2: 0.01,
+    p1: [0, 0, 0],
+    p2: [1, 0, 0],
+    isCircularVerified: true,
+    angularFrequency: 1.0,
+  });
+  assert.strictEqual(verified.length, 5, 'Should return 5 CR3BP points at limiting mass ratio');
+  assert.strictEqual(verified[0].meta.converged, true, 'L1 should report converged=true');
+  assert(Math.abs(verified[0].meta.residual) < 1e-10, 'L1 residual should be < 1e-10');
+  assert(Array.isArray(verified[0].meta.bracket) && verified[0].meta.bracket.length === 2);
+  assert(verified[3].stability.includes('Linearly Stable'), 'Verified Trojan L4 should be Linearly Stable');
+
+  const unverified = computeLagrangePoints([[0, 0, 0], [1, 0, 0]], [1000, 0.01]);
+  assert(unverified[3].stability.includes('Unverified'), 'Live unverified estimate must not claim verified CR3BP stability');
+
+  const invalid = solveCR3BPLagrange({ m1: 0, m2: 0, p1: [0, 0, 0], p2: [1, 0, 0] });
+  assert.deepStrictEqual(invalid, [], 'Zero-mass primaries should return empty array');
+});
+
+test('Dimensionless 6N Phase-Space Separation Scaling (L*, T*)', () => {
+  const stateA = { pos: [[0, 0, 0]], vel: [[0, 0, 0]] };
+  const stateB = { pos: [[2, 0, 0]], vel: [[0, 4, 0]] };
+  // L*=2 => dx/L* = 1; T*=0.5 => V*=L*/T*=4 => dv/V* = 1 => norm = sqrt(1 + 1) = sqrt(2)
+  const norm = computePhaseSpaceSeparation(stateA, stateB, { LStar: 2, TStar: 0.5 });
+  assert(Math.abs(norm - Math.SQRT2) < 1e-12, `Expected sqrt(2), got ${norm}`);
 });
 
 console.log(`\n🎉 All ${passedTests} Physics & Math Integrity Tests Passed Successfully!\n`);

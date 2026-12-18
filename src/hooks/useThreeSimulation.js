@@ -3,8 +3,6 @@ import * as THREE from 'three';
 import {
   SOFTENING_SQ,
   integrateStep,
-  stepDoubling,
-  computeNextAdaptiveDt,
   computeEnergy,
   computeMomentum,
   computeAngularMomentum,
@@ -16,7 +14,8 @@ import {
   computePotentialAtCoords,
   computeAccelerations,
   computeLagrangePoints,
-  minPairDistance,
+  advanceSimulationFrame,
+  MAX_WALL_FRAME_DT,
   vLen,
   vDot,
   vScale,
@@ -28,6 +27,7 @@ import {
   TRAIL_LENGTH,
 } from '../constants/bodies.js';
 import { CelestialRenderer } from '../visuals/CelestialRenderer.js';
+import { SpaceGridRenderer } from '../visuals/SpaceGridRenderer.js';
 import { audio } from '../services/audioService.js';
 
 function buildDeepSpaceSkybox() {
@@ -202,47 +202,13 @@ export function useThreeSimulation({
     scene.add(grid);
     gridRef.current = grid;
 
-    // Spacetime Fabric Mesh with Vertex Color Tension Mapping
-    const ST_N = 28;
-    const ST_EXTENT = 4.4;
-    const ST_BASE_Y = -1.9;
-    const stPos = new Float32Array(ST_N * ST_N * 3);
-    const stColors = new Float32Array(ST_N * ST_N * 3);
-
-    for (let ix = 0; ix < ST_N; ix++) {
-      for (let iz = 0; iz < ST_N; iz++) {
-        const x = (ix / (ST_N - 1) - 0.5) * 2 * ST_EXTENT;
-        const z = (iz / (ST_N - 1) - 0.5) * 2 * ST_EXTENT;
-        const idx = (ix * ST_N + iz) * 3;
-        stPos[idx] = x;
-        stPos[idx + 1] = ST_BASE_Y;
-        stPos[idx + 2] = z;
-        stColors[idx] = 0.35;
-        stColors[idx + 1] = 0.65;
-        stColors[idx + 2] = 0.85;
-      }
-    }
-    const stIndices = [];
-    for (let ix = 0; ix < ST_N; ix++) {
-      for (let iz = 0; iz < ST_N; iz++) {
-        const i = ix * ST_N + iz;
-        if (ix < ST_N - 1) stIndices.push(i, i + ST_N);
-        if (iz < ST_N - 1) stIndices.push(i, i + 1);
-      }
-    }
-    const stGeo = new THREE.BufferGeometry();
-    stGeo.setAttribute('position', new THREE.BufferAttribute(stPos, 3));
-    stGeo.setAttribute('color', new THREE.BufferAttribute(stColors, 3));
-    stGeo.setIndex(stIndices);
-    const stMat = new THREE.LineBasicMaterial({
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.45,
+    // SpaceGrid Newtonian Potential Relief Surface (triangulated mesh)
+    const spaceGridQuality = window.innerWidth < 768 ? 'low' : 'medium';
+    const spaceGridRenderer = new SpaceGridRenderer(scene, {
+      quality: spaceGridQuality,
+      planeMode: simRef.current?.spaceGridPlane || 'orbitalPlane',
     });
-    const spacetimeGrid = new THREE.LineSegments(stGeo, stMat);
-    spacetimeGrid.visible = false;
-    scene.add(spacetimeGrid);
-    spacetimeGridRef.current = spacetimeGrid;
+    spacetimeGridRef.current = spaceGridRenderer;
 
     // Axes
     const axes = new THREE.AxesHelper(2.2);
@@ -657,7 +623,6 @@ export function useThreeSimulation({
 
     let raf = 0;
     let lastFrameT = performance.now();
-    let simAccum = 0;
     let uiAccum = 0;
     let frameAccum = 0;
     let frameCount = 0;
@@ -674,7 +639,7 @@ export function useThreeSimulation({
 
     const loop = (now) => {
       raf = requestAnimationFrame(loop);
-      const frameDt = Math.min((now - lastFrameT) / 1000, 0.05);
+      const frameDt = Math.min((now - lastFrameT) / 1000, MAX_WALL_FRAME_DT);
       lastFrameT = now;
       frameCount++;
       totalFrames++;
@@ -688,86 +653,11 @@ export function useThreeSimulation({
       const s = simRef.current;
 
       if (s.running) {
-        const softSq = s.softeningSq ?? SOFTENING_SQ;
-        const maxAccum = Math.max(0.25, s.speed * 0.2);
-        simAccum = Math.min(maxAccum, simAccum + frameDt * s.speed);
-        let remaining = simAccum;
-        let substeps = 0;
-        let maxSubstepSpeed = 0;
-        let adaptiveFailure = false;
-
-        while (remaining > 1e-12 && substeps < 400) {
-          substeps++;
-
-          if (s.adaptiveOn) {
-            const hAttempt = Math.min(s.dt, remaining);
-            const { result, err } = stepDoubling(s.state, s.masses, s.G, hAttempt, {
-              softeningSq: softSq,
-              atol: s.tolerance,
-              rtol: s.tolerance,
-            });
-            if (err > 1.0) {
-              if (hAttempt > s.dtMin + 1e-12) {
-                s.dt = Math.max(s.dtMin, computeNextAdaptiveDt(hAttempt, err, s.dtMin, s.dtMax));
-                s.adaptiveRejections = (s.adaptiveRejections || 0) + 1;
-                continue;
-              } else {
-                // Tolerance cannot be satisfied at dtMin: pause rather than silently accepting
-                s.running = false;
-                s.numericalWarning = 'ADAPTIVE TOLERANCE NOT MET AT DT_MIN — paused.';
-                adaptiveFailure = true;
-                remaining = 0;
-                break;
-              }
-            }
-            s.state = result;
-            s.simTime += hAttempt;
-            remaining -= hAttempt;
-            if (hAttempt >= s.dt - 1e-12 || err < 0.5) {
-              s.dt = computeNextAdaptiveDt(hAttempt, err, s.dtMin, s.dtMax);
-            }
-            if (s.chaosOn && sysBRef.current) {
-              sysBRef.current.state = integrateStep(
-                sysBRef.current.state,
-                s.masses,
-                s.G,
-                hAttempt,
-                'rk4',
-                softSq
-              );
-            }
-            pushTrailSample();
-          } else {
-            const minD = minPairDistance(s.state);
-            const closeFactor = minD < 0.08 ? Math.max(0.05, minD / 0.08) : 1;
-            const h = Math.min(s.dt * closeFactor, remaining);
-            s.state = integrateStep(s.state, s.masses, s.G, h, s.integrator, softSq);
-            s.simTime += h;
-            remaining -= h;
-            if (s.chaosOn && sysBRef.current) {
-              sysBRef.current.state = integrateStep(
-                sysBRef.current.state,
-                s.masses,
-                s.G,
-                h,
-                s.integrator,
-                softSq
-              );
-            }
-            pushTrailSample();
-          }
-
-          s.state.vel.forEach((v) => {
-            const spd = vLen(v);
-            if (spd > maxSubstepSpeed) maxSubstepSpeed = spd;
-          });
-        }
-
-        simAccum = Math.min(maxAccum, Math.max(0, remaining));
-        s.stepBudgetWarning =
-          substeps >= 400 && remaining > 1e-6
-            ? 'STEP BUDGET REACHED — simulation slowed to preserve time accuracy.'
-            : null;
+        const { maxSubstepSpeed, adaptiveFailure } = advanceSimulationFrame(s, {
+          frameDt,
+          sysB: sysBRef.current,
+          onSubstep: pushTrailSample,
+        });
 
         // Close Encounter & Collision Detection with Warning Notifications & Particle Explosions
         const distInfo = computePairDistances(s.state);
@@ -941,7 +831,12 @@ export function useThreeSimulation({
         comMarkerRef.current.visible = s.showCOM;
       }
       if (gridRef.current) gridRef.current.visible = s.showGrid;
-      if (spacetimeGridRef.current) spacetimeGridRef.current.visible = s.showSpacetime;
+      if (spacetimeGridRef.current) {
+        spacetimeGridRef.current.setVisible(s.showSpacetime);
+        if (s.showSpacetime) {
+          spacetimeGridRef.current.update(frameDt, s);
+        }
+      }
       if (axesHelperRef.current) axesHelperRef.current.visible = s.showAxes;
 
       if (fieldLinesRef.current) fieldLinesRef.current.visible = s.fieldMode === 'lines';
@@ -1124,26 +1019,6 @@ export function useThreeSimulation({
         ]);
         const distInfo = computePairDistances(s.state);
 
-        if (s.showSpacetime && spacetimeGridRef.current && totalFrames % 2 === 0) {
-          const posArr = spacetimeGridRef.current.geometry.attributes.position.array;
-          const colArr = spacetimeGridRef.current.geometry.attributes.color.array;
-
-          for (let i = 0; i < ST_N * ST_N; i++) {
-            const x = posArr[i * 3];
-            const z = posArr[i * 3 + 2];
-            const u = computePotentialAtCoords(x, ST_BASE_Y, z, s.state.pos, s.masses, s.G);
-            const depth = Math.max(-1.8, u * 0.55);
-            posArr[i * 3 + 1] = ST_BASE_Y + depth;
-
-            const strain = Math.min(1.0, Math.abs(depth) / 1.5);
-            colArr[i * 3] = 0.25 + strain * 0.75;
-            colArr[i * 3 + 1] = 0.65 - strain * 0.45;
-            colArr[i * 3 + 2] = 0.95 - strain * 0.35;
-          }
-          spacetimeGridRef.current.geometry.attributes.position.needsUpdate = true;
-          spacetimeGridRef.current.geometry.attributes.color.needsUpdate = true;
-        }
-
         if (
           (s.fieldMode === 'lines' && fieldLinesRef.current) ||
           (s.fieldMode === 'vectors' && fieldVectorsRef.current)
@@ -1253,6 +1128,7 @@ export function useThreeSimulation({
         onTelemetryUpdate?.({
           running: s.running,
           simTime: s.simTime,
+          simBacklog: s.simAccum || 0,
           fps: Math.round(fps),
           dt: s.dt,
           energy,
@@ -1292,6 +1168,7 @@ export function useThreeSimulation({
       dom.removeEventListener('wheel', onWheel);
       dom.removeEventListener('contextmenu', onContextMenu);
       celestialRenderer.dispose();
+      spaceGridRenderer.dispose();
 
       // Dispose all scene-owned geometries and materials
       scene.traverse((obj) => {

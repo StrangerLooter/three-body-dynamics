@@ -5,3 +5,5 @@ export * from './conservation.js';
 export * from './chaos.js';
 export * from './presets.js';
 export * from './lagrange.js';
+export * from './simulationClock.js';
+export * from './potentialField.js';

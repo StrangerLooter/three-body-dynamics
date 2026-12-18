@@ -96,13 +96,13 @@ export function LeftControlPanel({
         {/* VISUALS & SHADERS */}
         <Section title="VISUALS & FABRIC" collapsible defaultOpen={true}>
           <ToggleRow
-            label="SPACETIME FABRIC"
+            label="POTENTIAL RELIEF (SPACEGRID)"
             value={showSpacetime}
             onChange={() => onToggleVisualFlag('showSpacetime')}
           />
           {showSpacetime && (
             <div className="text-[9px] text-cyan-300/80 leading-tight pb-1">
-              Warped 3D mesh colored by potential depth & strain.
+              Newtonian scalar potential relief Φ(r) = −G ∑ mᵢ / √(r² + ε²) mapped via bounded tanh scale; not literal spacetime curvature.
             </div>
           )}
           <ToggleRow

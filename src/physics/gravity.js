@@ -1,6 +1,19 @@
 import { vAdd, vSub, vScale, vDot, SOFTENING_SQ } from './vectorMath.js';
 
 /**
+ * Typed error raised when two point masses or a sample point exactly overlap
+ * under unsoftened (softeningSq === 0) Newtonian gravity.
+ */
+export class PhysicsSingularityError extends Error {
+  constructor(message, details = {}) {
+    super(message);
+    this.name = 'PhysicsSingularityError';
+    this.code = 'PHYSICS_SINGULARITY';
+    Object.assign(this, details);
+  }
+}
+
+/**
  * Newtonian mutual gravitation:
  * a_i = G * sum_{j!=i} m_j * (r_j - r_i) / (|r_j - r_i|^2 + eps^2)^(3/2)
  */
@@ -19,8 +32,14 @@ export function computeAccelerations(positions, masses, G = 1, softeningSq = SOF
       const dy = pj[1] - pi[1];
       const dz = pj[2] - pi[2];
       const distSq = dx * dx + dy * dy + dz * dz + softeningSq;
+      if (distSq <= 0) {
+        throw new PhysicsSingularityError(
+          `Gravitational singularity: Body ${i + 1} and Body ${j + 1} overlap with softeningSq=0.`,
+          { bodyA: i, bodyB: j }
+        );
+      }
       const dist = Math.sqrt(distSq);
-      const invDist3 = dist > 0 ? 1 / (distSq * dist) : 0;
+      const invDist3 = 1 / (distSq * dist);
 
       const fi = G * masses[j] * invDist3;
       acc[i][0] += dx * fi;
@@ -52,8 +71,13 @@ export function computeFieldAt(point, positions, masses, G = 1, softeningSq = SO
   for (let j = 0; j < positions.length; j++) {
     const d = vSub(positions[j], point);
     const distSq = vDot(d, d) + softeningSq;
+    if (distSq <= 0) {
+      throw new PhysicsSingularityError(
+        `Gravitational field singularity at sample point overlapping Body ${j + 1} with softeningSq=0.`,
+        { bodyIndex: j }
+      );
+    }
     const dist = Math.sqrt(distSq);
-    if (dist <= 0) continue;
     const factor = (G * masses[j]) / (distSq * dist);
     acc = vAdd(acc, vScale(d, factor));
   }
@@ -68,8 +92,14 @@ export function computePotentialAt(point, positions, masses, G = 1, softeningSq 
   let u = 0;
   for (let j = 0; j < positions.length; j++) {
     const d = vSub(positions[j], point);
-    const dist = Math.sqrt(vDot(d, d) + softeningSq);
-    if (dist <= 0) continue;
+    const distSq = vDot(d, d) + softeningSq;
+    if (distSq <= 0) {
+      throw new PhysicsSingularityError(
+        `Gravitational potential singularity at sample point overlapping Body ${j + 1} with softeningSq=0.`,
+        { bodyIndex: j }
+      );
+    }
+    const dist = Math.sqrt(distSq);
     u -= (G * masses[j]) / dist;
   }
   return u;
@@ -86,8 +116,14 @@ export function computePotentialAtCoords(px, py, pz, positions, masses, G = 1, s
     const dx = pj[0] - px;
     const dy = pj[1] - py;
     const dz = pj[2] - pz;
-    const dist = Math.sqrt(dx * dx + dy * dy + dz * dz + softeningSq);
-    if (dist <= 0) continue;
+    const distSq = dx * dx + dy * dy + dz * dz + softeningSq;
+    if (distSq <= 0) {
+      throw new PhysicsSingularityError(
+        `Gravitational potential singularity at coords overlapping Body ${j + 1} with softeningSq=0.`,
+        { bodyIndex: j }
+      );
+    }
+    const dist = Math.sqrt(distSq);
     u -= (G * masses[j]) / dist;
   }
   return u;

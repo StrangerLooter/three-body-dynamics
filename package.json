@@ -8,9 +8,12 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:physics": "node scripts/test-physics-integrity.js",
+    "test:spacegrid": "node scripts/test-spacegrid-potential.js",
+    "test:benchmarks": "node scripts/test-independent-benchmarks.js",
     "test:ai": "node scripts/test-ai-service.js",
     "test:export": "node scripts/test-export-service.js",
-    "test": "node scripts/test-physics-integrity.js && node scripts/test-ai-service.js && node scripts/test-export-service.js"
+    "test:clock": "node scripts/test-simulation-clock.js",
+    "test": "node scripts/test-physics-integrity.js && node scripts/test-spacegrid-potential.js && node scripts/test-independent-benchmarks.js && node scripts/test-simulation-clock.js && node scripts/test-ai-service.js && node scripts/test-export-service.js"
   },
   "dependencies": {
     "katex": "^0.19.1",
