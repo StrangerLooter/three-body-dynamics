@@ -2,14 +2,23 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Core styles & utilities */
+/* Design Tokens & Core Utilities */
+:root {
+  --bg-space: #02040a;
+  --surface-panel: rgba(6, 13, 26, 0.85);
+  --accent-cyan: #22d3ee;
+  --accent-violet: #b98cff;
+  --accent-amber: #fbbf24;
+  --accent-red: #f87171;
+  --focus-ring: 0 0 0 2px rgba(34, 211, 238, 0.8);
+}
 
 html, body, #root {
   margin: 0;
   padding: 0;
   width: 100%;
   height: 100%;
-  background: #02040a;
+  background: var(--bg-space);
   overflow: hidden;
   color: #e2e8f0;
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -17,6 +26,24 @@ html, body, #root {
 
 * {
   box-sizing: border-box;
+}
+
+/* Visible keyboard focus indicator */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent-cyan);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Custom sleek dark scrollbar */

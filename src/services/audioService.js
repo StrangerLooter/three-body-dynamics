@@ -103,7 +103,9 @@ class AudioEngine {
   }
 
   /**
-   * Synthesizes a Gravitational Wave Chirp on tight periastron passes / high acceleration.
+   * Orbital Encounter Sonification:
+   * Artistic Web Audio telemetry mapping from relative speed and minimum distance
+   * on close approach (not a physical gravitational-wave strain calculation).
    */
   triggerGravitationalChirp(speed, minDistance) {
     if (!this.ctx || this.isMuted) return;

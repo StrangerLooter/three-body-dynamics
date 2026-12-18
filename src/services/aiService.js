@@ -1,4 +1,5 @@
 import {
+  SOFTENING_SQ,
   computeEnergy,
   computeMomentum,
   computeAngularMomentum,
@@ -76,7 +77,8 @@ export function setCachedAnswer(query, mode, answer) {
 export function buildSimSnapshot(sim, sysB = null) {
   if (!sim || !sim.state || !sim.state.pos) return '';
 
-  const energy = computeEnergy(sim.state, sim.masses, sim.G);
+  const softSq = sim.softeningSq ?? SOFTENING_SQ;
+  const energy = computeEnergy(sim.state, sim.masses, sim.G, softSq);
   const p = computeMomentum(sim.state, sim.masses);
   const L = computeAngularMomentum(sim.state, sim.masses);
   const com = computeCOM(sim.state, sim.masses);

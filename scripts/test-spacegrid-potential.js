@@ -95,16 +95,16 @@ console.log('🧪 Starting SpaceGrid Potential Field & Plane Basis Test Suite...
   assert(Math.abs(vDot(basisOrb.u, basisOrb.normal)) < 1e-12);
   assert(Math.abs(vDot(basisOrb.v, basisOrb.normal)) < 1e-12);
 
-  // Figure-8 has L = 0 -> deterministic fallback
+  // Figure-8 has L = 0 -> must derive x-y plane normal [0, 0, ±1] from 3-body positions (not [0,1,0])
   const f8 = PRESETS.figureEight();
-  const basisF8 = computeSamplingPlaneBasis(f8.state, f8.masses, { mode: 'orbitalPlane', prevBasis: basisOrb });
+  const basisF8 = computeSamplingPlaneBasis(f8.state, f8.masses, { mode: 'orbitalPlane' });
   assert(Math.abs(vLen(basisF8.normal) - 1) < 1e-12);
-  assert(vDot(basisF8.normal, basisOrb.normal) > 0.9, 'Zero-L fallback should preserve previous basis orientation');
+  assert(Math.abs(Math.abs(basisF8.normal[2]) - 1) < 1e-12, `Figure-8 orbital plane normal must be ±z, got ${basisF8.normal}`);
 
   // worldXZ
   const basisXZ = computeSamplingPlaneBasis(f8.state, f8.masses, { mode: 'worldXZ', offset: -1.6 });
   assert.deepStrictEqual(basisXZ.normal, [0, 1, 0]);
-  console.log('  ✅ PASS: Plane basis orthonormality, L=0 fallback, and stability');
+  console.log('  ✅ PASS: Plane basis orthonormality, Figure-8 L=0 x-y plane, and stability');
 }
 
 // 5. Grid sampling & height mapping bounds
@@ -190,10 +190,20 @@ console.log('🧪 Starting SpaceGrid Potential Field & Plane Basis Test Suite...
   sg.update(0.016, sim);
   assert.strictEqual(sg.geometry.getAttribute('position').count, 64 * 64);
 
+  // Paused y/z/G edit invalidation check
+  const sigBefore = sg.lastSignature;
+  sim.state.pos[0][1] += 0.25;
+  sg.update(0.016, sim);
+  assert.notStrictEqual(sg.lastSignature, sigBefore, 'Paused y-coordinate edit must invalidate SpaceGrid signature');
+  const sigAfterY = sg.lastSignature;
+  sim.G = 2.0;
+  sg.update(0.016, sim);
+  assert.notStrictEqual(sg.lastSignature, sigAfterY, 'Paused G change must invalidate SpaceGrid signature');
+
   // Disposal removes group from scene
   sg.dispose();
   assert.strictEqual(scene.children.length, 0, 'dispose() must remove SpaceGrid group from scene');
-  console.log('  ✅ PASS: SpaceGridRenderer geometry bounds, hidden-skip, quality tiers & disposal\n');
+  console.log('  ✅ PASS: SpaceGridRenderer geometry bounds, paused y/z/G invalidation, quality tiers & disposal\n');
 }
 
 console.log('🎉 All SpaceGrid Potential Field tests completed successfully!');

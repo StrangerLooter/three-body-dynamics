@@ -20,10 +20,14 @@ import {
   computeNextAdaptiveDt,
   computeLagrangePoints,
   solveCR3BPLagrange,
+  verifyCircularPrimaryAssumptions,
   computeCR3BPResidual,
   isTriangularStable,
   computePhaseSpaceSeparation,
   renormalizeTwinState,
+  integrateFieldLines,
+  computePotentialContours,
+  stepTestParticleRK4,
   PRESETS,
 } from '../src/physics/index.js';
 
@@ -379,6 +383,58 @@ test('Dimensionless 6N Phase-Space Separation Scaling (L*, T*)', () => {
   // L*=2 => dx/L* = 1; T*=0.5 => V*=L*/T*=4 => dv/V* = 1 => norm = sqrt(1 + 1) = sqrt(2)
   const norm = computePhaseSpaceSeparation(stateA, stateB, { LStar: 2, TStar: 0.5 });
   assert(Math.abs(norm - Math.SQRT2) < 1e-12, `Expected sqrt(2), got ${norm}`);
+});
+
+test('JPL J2000.0 Solar System Preset Provenance, Units & Barycentric Momentum', () => {
+  const jpl = PRESETS.solarSystemJPL();
+  assert(jpl.provenance && jpl.provenance.epoch.includes('2451544.5'), 'Must record J2000.0 epoch');
+  assert(Math.abs(jpl.G - 4 * Math.PI * Math.PI) < 1e-12, 'Must use G = 4*pi^2 AU^3/(M_sun*yr^2)');
+  const P = computeMomentum(jpl.state, jpl.masses);
+  assert(vLen(P) < 1e-14, '3-body subset barycentric momentum must be zero');
+});
+
+test('CR3BP Circular Primary Assumption Verification', () => {
+  // Exact circular restricted pair: m1=1000, m2=1, R=1, v_circ = sqrt(1001)
+  const vCirc = Math.sqrt(1001);
+  const circState = {
+    pos: [[0, 0, 0], [1, 0, 0], [0, 2, 0]],
+    vel: [[0, 0, 0], [0, vCirc, 0], [-0.5, 0, 0]],
+  };
+  const ok = verifyCircularPrimaryAssumptions(circState, [1000, 1, 1e-5], 1);
+  assert.strictEqual(ok.verified, true, 'Exact circular restricted pair should pass verification');
+
+  const eccState = {
+    pos: [[0, 0, 0], [1, 0, 0], [0, 2, 0]],
+    vel: [[0, 0, 0], [vCirc * 0.6, vCirc * 0.6, 0], [-0.5, 0, 0]],
+  };
+  const badEcc = verifyCircularPrimaryAssumptions(eccState, [1000, 1, 1e-5], 1);
+  assert.strictEqual(badEcc.verified, false, 'Radial/non-circular primary motion must fail verification');
+
+  const heavy3rd = verifyCircularPrimaryAssumptions(circState, [10, 5, 3], 1);
+  assert.strictEqual(heavy3rd.verified, false, 'Non-negligible third body must fail verification');
+});
+
+test('Field Visualization: RK4 Field Lines, Marching-Squares Contours & Test-Particle Conservation', () => {
+  const pos = [[0, 0, 0]];
+  const masses = [1.0];
+  const lineBuf = new Float32Array(200 * 6);
+  const segs = integrateFieldLines({ positions: pos, masses, G: 1, softeningSq: 0, outPos: lineBuf, maxSegments: 200 });
+  assert(segs > 10, 'Should integrate field line segments');
+  assert(lineBuf.subarray(0, segs * 6).every(Number.isFinite));
+
+  const contourBuf = new Float32Array(600 * 6);
+  const cSegs = computePotentialContours({ positions: pos, masses, G: 1, softeningSq: 0, outPos: contourBuf, maxSegments: 600 });
+  assert(cSegs > 10, 'Should extract marching-squares potential contours');
+
+  // Test particle in circular orbit around central mass (r=1, v=1, G=1, m=1)
+  const p = [1, 0, 0];
+  const v = [0, 1, 0];
+  const e0 = 0.5 * vDot(v, v) - 1.0 / vLen(p);
+  for (let i = 0; i < 200; i++) {
+    stepTestParticleRK4(p, v, pos, masses, 1, 0, 0.01);
+  }
+  const e1 = 0.5 * vDot(v, v) - 1.0 / vLen(p);
+  assert(Math.abs(e1 - e0) < 1e-7, `Test particle RK4 energy drift too high: ${Math.abs(e1 - e0)}`);
 });
 
 console.log(`\n🎉 All ${passedTests} Physics & Math Integrity Tests Passed Successfully!\n`);

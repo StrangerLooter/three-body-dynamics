@@ -172,7 +172,13 @@ export function LeftControlPanel({
               active={presetKey === 'solarSystem'}
               onClick={() => onLoadPreset('solarSystem')}
             >
-              ☀️ SOLAR SYSTEM (SUN CENTER)
+              ☀️ NORMALIZED ANALOGUE (G=1)
+            </PresetBtn>
+            <PresetBtn
+              active={presetKey === 'solarSystemJPL'}
+              onClick={() => onLoadPreset('solarSystemJPL')}
+            >
+              🛰️ SOLAR SYSTEM (JPL J2000.0)
             </PresetBtn>
             <PresetBtn
               active={presetKey === 'figureEight'}

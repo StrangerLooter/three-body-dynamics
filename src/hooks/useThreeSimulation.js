@@ -28,6 +28,7 @@ import {
 } from '../constants/bodies.js';
 import { CelestialRenderer } from '../visuals/CelestialRenderer.js';
 import { SpaceGridRenderer } from '../visuals/SpaceGridRenderer.js';
+import { GravitationalFieldRenderer } from '../visuals/GravitationalFieldRenderer.js';
 import { audio } from '../services/audioService.js';
 
 function buildDeepSpaceSkybox() {
@@ -322,96 +323,9 @@ export function useThreeSimulation({
     }
     bodyMeshesBRef.current = bMeshes;
 
-    // Field Grid Objects (12x12)
-    const FIELD_N = 12;
-    const FIELD_EXTENT = 3.6;
-    const fieldGridPoints = [];
-    for (let ix = 0; ix < FIELD_N; ix++) {
-      for (let iy = 0; iy < FIELD_N; iy++) {
-        const x = (ix / (FIELD_N - 1) - 0.5) * 2 * FIELD_EXTENT;
-        const y = (iy / (FIELD_N - 1) - 0.5) * 2 * FIELD_EXTENT;
-        fieldGridPoints.push([x, y, 0]);
-      }
-    }
-    const gridCount = fieldGridPoints.length;
-
-    const linesPos = new Float32Array(gridCount * 2 * 3);
-    const linesGeo = new THREE.BufferGeometry();
-    linesGeo.setAttribute('position', new THREE.BufferAttribute(linesPos, 3));
-    const linesMat = new THREE.LineBasicMaterial({
-      color: 0x6fd3ff,
-      transparent: true,
-      opacity: 0.35,
-    });
-    const fieldLines = new THREE.LineSegments(linesGeo, linesMat);
-    fieldLines.visible = false;
-    scene.add(fieldLines);
-    fieldLinesRef.current = fieldLines;
-
-    const vecPos = new Float32Array(gridCount * 2 * 3);
-    const vecGeo = new THREE.BufferGeometry();
-    vecGeo.setAttribute('position', new THREE.BufferAttribute(vecPos, 3));
-    const vecMat = new THREE.LineBasicMaterial({
-      color: 0xb98cff,
-      transparent: true,
-      opacity: 0.55,
-    });
-    const fieldVectors = new THREE.LineSegments(vecGeo, vecMat);
-    fieldVectors.visible = false;
-    scene.add(fieldVectors);
-    fieldVectorsRef.current = fieldVectors;
-
-    const potPos = new Float32Array(gridCount * 3);
-    const potCol = new Float32Array(gridCount * 3);
-    fieldGridPoints.forEach((p, i) => {
-      potPos[i * 3] = p[0];
-      potPos[i * 3 + 1] = p[1];
-      potPos[i * 3 + 2] = p[2];
-    });
-    const potGeo = new THREE.BufferGeometry();
-    potGeo.setAttribute('position', new THREE.BufferAttribute(potPos, 3));
-    potGeo.setAttribute('color', new THREE.BufferAttribute(potCol, 3));
-    const potMat = new THREE.PointsMaterial({
-      size: 0.12,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.85,
-      depthWrite: false,
-    });
-    const fieldPotential = new THREE.Points(potGeo, potMat);
-    fieldPotential.visible = false;
-    scene.add(fieldPotential);
-    fieldPotentialRef.current = fieldPotential;
-
-    const PARTICLE_COUNT = 220;
-    const partPos = new Float32Array(PARTICLE_COUNT * 3);
-    const particleData = [];
-    function respawnParticle(i) {
-      const x = (Math.random() - 0.5) * 2 * FIELD_EXTENT;
-      const y = (Math.random() - 0.5) * 2 * FIELD_EXTENT;
-      const z = (Math.random() - 0.5) * 1.4;
-      partPos[i * 3] = x;
-      partPos[i * 3 + 1] = y;
-      partPos[i * 3 + 2] = z;
-    }
-    for (let i = 0; i < PARTICLE_COUNT; i++) {
-      respawnParticle(i);
-      particleData.push(0);
-    }
-    fieldParticleDataRef.current = particleData;
-    const partGeo = new THREE.BufferGeometry();
-    partGeo.setAttribute('position', new THREE.BufferAttribute(partPos, 3));
-    const partMat = new THREE.PointsMaterial({
-      size: 0.05,
-      color: 0xffcf7a,
-      transparent: true,
-      opacity: 0.9,
-      depthWrite: false,
-    });
-    const fieldParticles = new THREE.Points(partGeo, partMat);
-    fieldParticles.visible = false;
-    scene.add(fieldParticles);
-    fieldParticlesRef.current = fieldParticles;
+    // Modular Gravitational Field Renderer (vectors, RK4 field lines, marching-squares contours, RK4 tracers)
+    const fieldRenderer = new GravitationalFieldRenderer(scene);
+    fieldLinesRef.current = fieldRenderer;
 
     sim.initialEnergy = computeEnergy(
       sim.state,
@@ -659,49 +573,48 @@ export function useThreeSimulation({
           onSubstep: pushTrailSample,
         });
 
-        // Close Encounter & Collision Detection with Warning Notifications & Particle Explosions
+        // Close-Approach Notification & Visual Effect (point-mass pass-through; no physical collision model)
         const distInfo = computePairDistances(s.state);
         const minD = distInfo.min;
+
+        let iA = 0, iB = 1;
+        if (distInfo.pairs.d02 === minD) { iA = 0; iB = 2; }
+        else if (distInfo.pairs.d12 === minD) { iA = 1; iB = 2; }
+        const pA = s.state.pos[iA];
+        const pB = s.state.pos[iB];
+        const closestMid = [
+          (pA[0] + pB[0]) * 0.5,
+          (pA[1] + pB[1]) * 0.5,
+          (pA[2] + pB[2]) * 0.5,
+        ];
 
         if (minD < 0.20 && now - lastWarningTimeRef.current > 4500) {
           lastWarningTimeRef.current = now;
           let level = 'CAUTION';
-          let title = 'CLOSE ENCOUNTER DETECTED';
-          let desc = 'Timestep automatically reduced to maintain stability.';
+          let title = 'CLOSE APPROACH DETECTED';
+          let desc = 'Timestep automatically softened near periastron (point-mass pass-through).';
 
           if (minD < 0.05) {
             level = 'CRITICAL';
-            title = 'POTENTIAL COLLISION IMMINENT!';
-            desc = 'High impact velocity predicted between converging bodies.';
+            title = 'EXTREME CLOSE APPROACH';
+            desc = 'Bodies within d < 0.05 (point-mass gravity; no physical collision/merger modeled).';
             if (now - lastExplosionTimeRef.current > 1500) {
               lastExplosionTimeRef.current = now;
-              spawnCollisionExplosion(s.state.pos[0], 0xff3838);
+              spawnCollisionExplosion(closestMid, 0xff3838);
             }
           } else if (minD < 0.11) {
             level = 'WARNING';
-            title = 'CLOSE ENCOUNTER DETECTED';
-            desc = 'Orbital periastron compression detected in gravitational well.';
+            title = 'CLOSE APPROACH DETECTED';
+            desc = 'Tight periastron passage detected in gravitational well.';
           }
 
-          let pairNames = `${BODY_NAMES[0]} and ${BODY_NAMES[1]}`;
-          if (distInfo.pairs.d02 === minD) pairNames = `${BODY_NAMES[0]} and ${BODY_NAMES[2]}`;
-          if (distInfo.pairs.d12 === minD) pairNames = `${BODY_NAMES[1]} and ${BODY_NAMES[2]}`;
+          const labels = s.bodyLabels || BODY_NAMES;
+          const pairNames = `${labels[iA]} and ${labels[iB]}`;
 
-          let iA = 0, iB = 1;
-          if (distInfo.pairs.d02 === minD) { iA = 0; iB = 2; }
-          else if (distInfo.pairs.d12 === minD) { iA = 1; iB = 2; }
-
-          // Compute screen projection of encounter midpoint for dynamic HUD avoidance
           let screenX = 0.5;
           let screenY = 0.5;
           if (cameraRef.current) {
-            const pA = s.state.pos[iA];
-            const pB = s.state.pos[iB];
-            const midPoint = new THREE.Vector3(
-              (pA[0] + pB[0]) * 0.5,
-              (pA[1] + pB[1]) * 0.5,
-              (pA[2] + pB[2]) * 0.5
-            );
+            const midPoint = new THREE.Vector3(closestMid[0], closestMid[1], closestMid[2]);
             midPoint.project(cameraRef.current);
             screenX = Math.max(0.05, Math.min(0.95, midPoint.x * 0.5 + 0.5));
             screenY = Math.max(0.05, Math.min(0.95, -midPoint.y * 0.5 + 0.5));
@@ -721,7 +634,7 @@ export function useThreeSimulation({
         if (minD < 0.22 && maxSubstepSpeed > 1.2) {
           audio.triggerGravitationalChirp(maxSubstepSpeed, minD);
           if (Math.random() < 0.35) {
-            spawnShockwave(s.state.pos[0], BODY_COLORS[0]);
+            spawnShockwave(closestMid, BODY_COLORS[iA]);
           }
         }
 
@@ -839,37 +752,10 @@ export function useThreeSimulation({
       }
       if (axesHelperRef.current) axesHelperRef.current.visible = s.showAxes;
 
-      if (fieldLinesRef.current) fieldLinesRef.current.visible = s.fieldMode === 'lines';
-      if (fieldVectorsRef.current) fieldVectorsRef.current.visible = s.fieldMode === 'vectors';
-      if (fieldPotentialRef.current) fieldPotentialRef.current.visible = s.fieldMode === 'potential';
-      if (fieldParticlesRef.current) fieldParticlesRef.current.visible = s.fieldMode === 'particles';
-
-      if (s.fieldMode === 'particles' && fieldParticlesRef.current) {
-        const posAttr = fieldParticlesRef.current.geometry.attributes.position;
-        const arr = posAttr.array;
-        const pdata = fieldParticleDataRef.current;
-        const advectDt = Math.min(frameDt, 0.05) * 2.2;
-        for (let i = 0; i < PARTICLE_COUNT; i++) {
-          const px = arr[i * 3];
-          const py = arr[i * 3 + 1];
-          const pz = arr[i * 3 + 2];
-          const fld = computeFieldAt([px, py, pz], s.state.pos, s.masses, s.G);
-          const speed2 = vDot(fld, fld);
-          const dist2Center = px * px + py * py + pz * pz;
-          pdata[i] += frameDt;
-          const tooFast = speed2 > 400;
-          const tooFar = dist2Center > FIELD_EXTENT * 1.6 * (FIELD_EXTENT * 1.6);
-          const expired = pdata[i] > 9;
-          if (tooFast || tooFar || expired) {
-            respawnParticle(i);
-            pdata[i] = 0;
-          } else {
-            arr[i * 3] += fld[0] * advectDt;
-            arr[i * 3 + 1] += fld[1] * advectDt;
-            arr[i * 3 + 2] += fld[2] * advectDt;
-          }
-        }
-        posAttr.needsUpdate = true;
+      if (s.fieldMode === 'particles') {
+        fieldRenderer.update(frameDt, s);
+      } else if (s.fieldMode === 'off') {
+        fieldRenderer.update(frameDt, s);
       }
 
       if (s.trailsOn) {
@@ -1019,46 +905,8 @@ export function useThreeSimulation({
         ]);
         const distInfo = computePairDistances(s.state);
 
-        if (
-          (s.fieldMode === 'lines' && fieldLinesRef.current) ||
-          (s.fieldMode === 'vectors' && fieldVectorsRef.current)
-        ) {
-          const target =
-            s.fieldMode === 'lines' ? fieldLinesRef.current : fieldVectorsRef.current;
-          const arr = target.geometry.attributes.position.array;
-          for (let i = 0; i < gridCount; i++) {
-            const gp = fieldGridPoints[i];
-            const fld = computeFieldAt(gp, s.state.pos, s.masses, s.G);
-            const mag = vLen(fld);
-            const len =
-              s.fieldMode === 'lines'
-                ? 0.22
-                : Math.min(0.7, 0.06 + Math.log(1 + mag) * 0.22);
-            const dir = mag > 1e-9 ? vScale(fld, len / mag) : [0, 0, 0];
-            const base = i * 6;
-            arr[base] = gp[0];
-            arr[base + 1] = gp[1];
-            arr[base + 2] = gp[2];
-            arr[base + 3] = gp[0] + dir[0];
-            arr[base + 4] = gp[1] + dir[1];
-            arr[base + 5] = gp[2] + dir[2];
-          }
-          target.geometry.attributes.position.needsUpdate = true;
-        } else if (s.fieldMode === 'potential' && fieldPotentialRef.current) {
-          const pot = fieldGridPoints.map((gp) =>
-            computePotentialAt(gp, s.state.pos, s.masses, s.G)
-          );
-          const uMin = Math.min(...pot);
-          const uMax = Math.max(...pot);
-          const range = uMax - uMin || 1;
-          const colArr = fieldPotentialRef.current.geometry.attributes.color.array;
-          for (let i = 0; i < gridCount; i++) {
-            const t = (pot[i] - uMin) / range;
-            colArr[i * 3] = 0.25 + t * 0.55;
-            colArr[i * 3 + 1] = 0.35 + t * 0.55;
-            colArr[i * 3 + 2] = 0.55 + (1 - t) * 0.35;
-          }
-          fieldPotentialRef.current.geometry.attributes.color.needsUpdate = true;
+        if (s.fieldMode && s.fieldMode !== 'off' && s.fieldMode !== 'particles') {
+          fieldRenderer.update(frameDt, s, { updateStaticGrid: true });
         }
 
         let chaosSep = 0;
@@ -1066,14 +914,18 @@ export function useThreeSimulation({
         if (s.chaosOn && sysBRef.current) {
           chaosSep = computeSeparation(s.state, sysBRef.current.state);
           const elapsed = s.simTime - s.chaosT0;
-          if (elapsed > 1e-6 && s.chaosInitialSep > 0 && chaosSep > 0) {
-            chaosLyap = Math.log(chaosSep / s.chaosInitialSep) / elapsed;
+          if (elapsed > 1e-6) {
+            if ((s.chaosRenormCount || 0) > 0 && Number.isFinite(s.chaosLogAccum)) {
+              chaosLyap = s.chaosLogAccum / elapsed;
+            } else if (s.chaosInitialSep > 0 && chaosSep > 0) {
+              chaosLyap = Math.log(chaosSep / s.chaosInitialSep) / elapsed;
+            }
           }
         }
 
         if (s.running && historyRef.current) {
           const H = historyRef.current;
-          const accel = computeAccelerations(s.state.pos, s.masses, s.G);
+          const accel = computeAccelerations(s.state.pos, s.masses, s.G, softSq);
           H.t.push(s.simTime);
           for (let i = 0; i < 3; i++) {
             H[`p${i}x`].push(s.state.pos[i][0]);
@@ -1169,6 +1021,7 @@ export function useThreeSimulation({
       dom.removeEventListener('contextmenu', onContextMenu);
       celestialRenderer.dispose();
       spaceGridRenderer.dispose();
+      fieldRenderer.dispose();
 
       // Dispose all scene-owned geometries and materials
       scene.traverse((obj) => {

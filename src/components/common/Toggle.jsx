@@ -7,10 +7,13 @@ export function ToggleRow({ label, value, onChange, className = '' }) {
       <button
         onClick={onChange}
         type="button"
-        className={`px-2 py-0.5 border text-[10px] font-mono tracking-wider transition-all select-none ${
+        role="switch"
+        aria-checked={!!value}
+        aria-label={label}
+        className={`px-2.5 py-1 sm:py-0.5 border text-[10px] font-mono tracking-wider transition-colors select-none ${
           value
-            ? 'border-cyan-400/70 text-cyan-200 bg-cyan-400/15 font-semibold shadow-[0_0_8px_rgba(111,211,255,0.2)]'
-            : 'border-white/15 text-slate-500 hover:text-slate-300'
+            ? 'border-cyan-400/70 text-cyan-200 bg-cyan-400/15 font-semibold'
+            : 'border-white/20 text-slate-400 hover:text-slate-200'
         }`}
       >
         {value ? 'ON' : 'OFF'}

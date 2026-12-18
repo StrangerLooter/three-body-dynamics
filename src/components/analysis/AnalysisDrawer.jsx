@@ -19,8 +19,10 @@ export function AnalysisDrawer({
   history,
   onExportCSV,
   onExportJSON,
+  onImportJSON,
   onClose,
 }) {
+  const fileInputRef = React.useRef(null);
   const H = history || {};
   let series = [];
   let note = '';
@@ -41,7 +43,7 @@ export function AnalysisDrawer({
       { name: `${BODY_NAMES[1]} (x vs vx)`, color: BODY_HEX[1], xValues: H.phase1X || [], yValues: H.phase1Vx || [] },
       { name: `${BODY_NAMES[2]} (x vs vx)`, color: BODY_HEX[2], xValues: H.phase2X || [], yValues: H.phase2Vx || [] },
     ];
-    note = 'Phase Space (x, vₓ) trajectory: closed loops = periodic orbits; strange attractors = chaos';
+    note = 'Phase Space (x, vₓ) projection: closed loops suggest near-periodicity; complex curves do not alone prove chaos';
   } else if (tab === 'momentum') {
     series = [{ name: '|P|', color: BODY_HEX[0], values: H.momMag || [] }];
     note = 'P = Σ mᵢvᵢ — conserved for an isolated system';
@@ -102,11 +104,37 @@ export function AnalysisDrawer({
           </button>
           <button
             onClick={onExportJSON}
-            title="Download JSON dataset"
+            title="Download reproducible experiment JSON"
             className="px-2 py-0.5 border border-white/15 text-slate-300 hover:text-cyan-300 hover:border-cyan-400/40 text-[10px] tracking-wide"
           >
             JSON
           </button>
+          {onImportJSON && (
+            <>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) {
+                    const reader = new FileReader();
+                    reader.onload = () => onImportJSON(String(reader.result || ''));
+                    reader.readAsText(file);
+                  }
+                  e.target.value = '';
+                }}
+              />
+              <button
+                onClick={() => fileInputRef.current?.click()}
+                title="Import experiment JSON"
+                className="px-2 py-0.5 border border-white/15 text-slate-300 hover:text-cyan-300 hover:border-cyan-400/40 text-[10px] tracking-wide"
+              >
+                IMPORT
+              </button>
+            </>
+          )}
           {onClose && (
             <button
               onClick={onClose}

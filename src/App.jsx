@@ -4,7 +4,7 @@ import {
   PRESETS,
   SOFTENING_SQ,
   computeEnergy,
-  computeSeparation,
+  computePhaseSpaceSeparation,
   vAdd,
   integrateStep,
   advanceSimulationFrame,
@@ -29,6 +29,7 @@ import { audio } from './services/audioService.js';
 import {
   buildExportCSV,
   buildExperimentJSON,
+  parseAndValidateExperimentJSON,
   downloadTextFile,
   captureCanvasScreenshot,
 } from './services/exportService.js';
@@ -50,18 +51,22 @@ import { WarningNotificationManager } from './components/hud/WarningNotification
 function makeInitialSimState(presetKey = 'solarSystem') {
   const preset = PRESETS[presetKey]();
   const softeningSq = preset.softeningSq ?? SOFTENING_SQ;
+  const G = preset.G ?? 1;
   const state = JSON.parse(JSON.stringify(preset.state));
   const masses = [...preset.masses];
-  const initialEnergy = computeEnergy(state, masses, 1, softeningSq).total;
+  const initialEnergy = computeEnergy(state, masses, G, softeningSq).total;
   return {
     presetKey,
+    units: preset.units || 'Normalized (G = 1)',
+    frame: preset.frame || 'Barycentric',
+    bodyLabels: preset.bodyLabels || ['Body 1', 'Body 2', 'Body 3'],
     masses,
     radii: [...(preset.radii || [0.16, 0.14, 0.11])],
     state,
     initialState: JSON.parse(JSON.stringify(preset.state)),
-    G: 1,
+    G,
     softeningSq,
-    dt: 0.006,
+    dt: preset.dtDefault || 0.006,
     integrator: 'rk4',
     speed: 1,
     running: false,
@@ -313,6 +318,9 @@ export default function App() {
       sysBRef.current.state = JSON.parse(JSON.stringify(sysBRef.current.initialState));
       s.chaosMaxSep = s.chaosInitialSep;
       s.chaosT0 = 0;
+      s.chaosLogAccum = 0;
+      s.chaosRenormCount = 0;
+      s.chaosRenormAccum = 0;
     }
     setUi((p) => ({
       ...p,
@@ -420,6 +428,7 @@ export default function App() {
     // Optimal camera distance auto-framing per preset
     const presetDistances = {
       solarSystem: 7.0,
+      solarSystemJPL: 9.5,
       figureEight: 6.5,
       lagrangeTriangle: 6.2,
       hierarchical: 7.2,
@@ -504,11 +513,14 @@ export default function App() {
       }
     });
     sysBRef.current = { state: cloneState, initialState: JSON.parse(JSON.stringify(cloneState)) };
-    const sep0 = computeSeparation(s.state, cloneState);
+    const sep0 = computePhaseSpaceSeparation(s.state, cloneState, { LStar: 1, TStar: 1 });
     s.chaosOn = true;
     s.chaosInitialSep = sep0;
     s.chaosMaxSep = sep0;
     s.chaosT0 = s.simTime;
+    s.chaosLogAccum = 0;
+    s.chaosRenormCount = 0;
+    s.chaosRenormAccum = 0;
     const H = historyRef.current;
     if (H) {
       H.chaosT = [];
@@ -612,6 +624,62 @@ export default function App() {
       `three-body-experiment-${Date.now()}.json`,
       'application/json'
     );
+  };
+
+  const handleImportJSON = (jsonText) => {
+    try {
+      const parsed = parseAndValidateExperimentJSON(jsonText);
+      if (parsed.kind !== 'experiment-v1') {
+        window.alert('Legacy history-only JSON cannot restore simulation initial conditions. Please select a versioned experiment JSON file.');
+        return;
+      }
+      const exp = parsed.experiment;
+      const msg =
+        `Import experiment "${exp.config.presetKey}"?\n` +
+        `Integrator: ${exp.config.integrator.toUpperCase()} | Masses: [${exp.config.masses.join(', ')}]\n` +
+        `History samples: ${exp.history?.length || 0}\n\n` +
+        `This will replace the current simulation state.`;
+      if (!window.confirm(msg)) return;
+
+      const s = simRef.current;
+      s.running = false;
+      s.simAccum = 0;
+      s.presetKey = exp.config.presetKey;
+      s.masses = [...exp.config.masses];
+      s.radii = exp.config.radii ? [...exp.config.radii] : [...s.radii];
+      s.G = exp.config.G ?? 1;
+      s.softeningSq = exp.config.softeningSq ?? SOFTENING_SQ;
+      s.integrator = exp.config.integrator || 'rk4';
+      s.dt = exp.config.dt ?? 0.006;
+      s.adaptiveOn = !!exp.config.adaptiveOn;
+      s.dtMin = exp.config.dtMin ?? 0.0005;
+      s.dtMax = exp.config.dtMax ?? 0.02;
+      s.tolerance = exp.config.tolerance ?? 1e-6;
+      s.speed = exp.config.speed ?? 1;
+      s.initialState = JSON.parse(JSON.stringify(exp.initialState));
+      s.state = JSON.parse(JSON.stringify(exp.currentState || exp.initialState));
+      s.simTime = exp.baselines?.simTime ?? 0;
+      s.initialEnergy =
+        exp.baselines?.initialEnergy ??
+        computeEnergy(s.initialState, s.masses, s.G, s.softeningSq).total;
+      sysBRef.current = null;
+      s.chaosOn = false;
+      clearTrails();
+      clearHistoryArrays();
+      setUi((p) => ({
+        ...p,
+        running: false,
+        simTime: s.simTime,
+        integrator: s.integrator,
+        speed: s.speed,
+        masses: [...s.masses],
+        presetKey: s.presetKey,
+        adaptiveOn: s.adaptiveOn,
+        chaosOn: false,
+      }));
+    } catch (err) {
+      window.alert(`Failed to import experiment JSON: ${err.message}`);
+    }
   };
 
   // AI & Speech Interaction Handlers
@@ -1020,6 +1088,7 @@ export default function App() {
         history={historyRef.current}
         onExportCSV={handleExportCSV}
         onExportJSON={handleExportJSON}
+        onImportJSON={handleImportJSON}
         onClose={() => setUi((p) => ({ ...p, analysisOpen: false }))}
       />
 
@@ -1027,6 +1096,7 @@ export default function App() {
       <TransportBar
         running={ui.running}
         simTime={ui.simTime}
+        simBacklog={ui.simBacklog || 0}
         speed={ui.speed}
         analysisOpen={ui.analysisOpen}
         onTogglePlay={togglePlay}

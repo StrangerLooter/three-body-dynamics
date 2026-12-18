@@ -59,6 +59,13 @@ export function WarningCard({
     window.removeEventListener('pointerup', handlePointerUp);
   };
 
+  useEffect(() => {
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+    };
+  }, []);
+
   const progressPercent = Math.max(0, (timeLeft / duration) * 100);
 
   // Level theme colors
@@ -95,7 +102,7 @@ export function WarningCard({
           ...style,
         }}
       >
-        <span className="w-2 h-2 rounded-full bg-red-500 animate-ping inline-block" />
+        <span aria-hidden="true" className="text-[10px] font-bold">{isCritical ? '✖' : '⚠'}</span>
         <span className={`text-[10px] font-bold uppercase tracking-wider ${textColor}`}>
           {level}
         </span>
@@ -125,9 +132,9 @@ export function WarningCard({
 
   return (
     <div
-      className={`relative w-72 sm:w-80 bg-[#0c0406]/75 backdrop-blur-md border ${borderColor} rounded-xs p-3 font-mono select-none text-slate-200 transition-all duration-200 pointer-events-auto shadow-2xl ${
-        isCritical ? 'animate-pulse' : ''
-      }`}
+      role="status"
+      aria-live="polite"
+      className={`relative w-72 sm:w-80 bg-[#0c0406]/85 backdrop-blur-md border ${borderColor} rounded-xs p-3 font-mono select-none text-slate-200 transition-colors duration-200 pointer-events-auto shadow-2xl`}
       style={{
         boxShadow: `0 0 25px ${glowColor}, inset 0 0 15px rgba(239, 68, 68, 0.12)`,
         transform: `translate(${dragOffset.x}px, ${dragOffset.y}px)`,

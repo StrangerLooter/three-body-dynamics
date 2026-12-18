@@ -91,6 +91,62 @@ function solveBisection(fn, low, high, maxIter = 80, tol = 1e-12) {
 }
 
 /**
+ * Verify whether the two dominant primaries in `state` satisfy the classical
+ * Circular Restricted Three-Body Problem (CR3BP) assumptions within tolerances:
+ * 1) Negligible third body: m3 / (m1 + m2) <= thirdMassTol
+ * 2) Near-zero radial velocity: |r_rel . v_rel| / (R * |v_rel|) <= radialTol
+ * 3) Relative speed matches circular Keplerian speed sqrt(G*(m1+m2)/R) within speedTol
+ */
+export function verifyCircularPrimaryAssumptions(
+  state,
+  masses,
+  G = 1,
+  { radialTol = 0.08, speedTol = 0.08, thirdMassTol = 0.02 } = {}
+) {
+  if (!state?.pos || !state?.vel || !masses || masses.length < 2) {
+    return { verified: false, reason: 'Missing state or masses', angularFrequency: null };
+  }
+  const indexed = masses.map((m, i) => ({ m, i })).sort((a, b) => b.m - a.m);
+  const i1 = indexed[0].i;
+  const i2 = indexed[1].i;
+  const m1 = masses[i1];
+  const m2 = masses[i2];
+  const m3 = indexed[2] ? masses[indexed[2].i] : 0;
+  const M = m1 + m2;
+  if (M <= 0 || m3 / M > thirdMassTol) {
+    return { verified: false, reason: 'Third body mass is non-negligible', angularFrequency: null };
+  }
+
+  const rRel = vSub(state.pos[i2], state.pos[i1]);
+  const vRel = vSub(state.vel[i2], state.vel[i1]);
+  const R = vLen(rRel);
+  const vMag = vLen(vRel);
+  if (R < 1e-4 || vMag < 1e-6) {
+    return { verified: false, reason: 'Degenerate primary separation or velocity', angularFrequency: null };
+  }
+
+  const vCirc = Math.sqrt((G * M) / R);
+  const dot = rRel[0] * vRel[0] + rRel[1] * vRel[1] + rRel[2] * vRel[2];
+  const radialFrac = Math.abs(dot) / (R * vMag);
+  const speedFrac = Math.abs(vMag - vCirc) / vCirc;
+
+  if (radialFrac > radialTol || speedFrac > speedTol) {
+    return {
+      verified: false,
+      reason: `Non-circular primary motion (radialFrac=${radialFrac.toFixed(3)}, speedFrac=${speedFrac.toFixed(3)})`,
+      angularFrequency: vMag / R,
+    };
+  }
+
+  return {
+    verified: true,
+    reason: 'CR3BP circular primary conditions satisfied',
+    angularFrequency: vMag / R,
+    primaryIndices: [i1, i2],
+  };
+}
+
+/**
  * Dedicated CR3BP Lagrange solver when primary orbital angular frequency / circularity
  * is explicitly specified, or instantaneous estimate when called from general 3-body positions.
  */
@@ -99,10 +155,21 @@ export function solveCR3BPLagrange({
   m2,
   p1,
   p2,
+  state = null,
+  masses = null,
+  G = 1,
   primaryIndices = [0, 1],
   isCircularVerified = false,
   angularFrequency = null,
 }) {
+  // If full state & masses are supplied, enforce real verification rather than trusting caller flag
+  let verified = isCircularVerified;
+  let omega = angularFrequency;
+  if (state && masses) {
+    const check = verifyCircularPrimaryAssumptions(state, masses, G);
+    verified = check.verified;
+    omega = check.angularFrequency;
+  }
   const M = m1 + m2;
   if (M <= 0 || !p1 || !p2) return [];
   const mu = m2 / M;
@@ -128,11 +195,11 @@ export function solveCR3BPLagrange({
   const sL2 = solveBisection(fn, 1 - mu + eps, 2.5);
   const sL3 = solveBisection(fn, -2.5, -mu - eps);
 
-  const modelLabel = isCircularVerified ? 'Verified CR3BP' : 'Instantaneous CR3BP Estimate';
+  const modelLabel = verified ? 'Verified CR3BP' : 'Instantaneous CR3BP Estimate';
   const baseMeta = {
     model: modelLabel,
-    isCircularVerified,
-    angularFrequency,
+    isCircularVerified: verified,
+    angularFrequency: omega,
     primaryIndices,
     mu,
     separation: R,
@@ -143,8 +210,8 @@ export function solveCR3BPLagrange({
   const pL4 = vAdd(vAdd(p1, halfR), height);
   const pL5 = vSub(vAdd(p1, halfR), height);
 
-  const triangularStable = isCircularVerified && isTriangularStable(m1, m2, 0);
-  const triangularLabel = !isCircularVerified
+  const triangularStable = verified && isTriangularStable(m1, m2, 0);
+  const triangularLabel = !verified
     ? 'Unverified (Instantaneous Estimate)'
     : triangularStable
     ? 'Linearly Stable (CR3BP)'

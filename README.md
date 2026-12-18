@@ -1,6 +1,6 @@
 # Three-Body Dynamics 🌌
 
-**An observatory-grade 3D numerical simulation & chaos laboratory for the classical Three-Body Problem**
+**An interactive 3D numerical simulation & chaos laboratory for the classical Three-Body Problem**
 
 Built by **Ram Vishwakarma, Parth Thakur, Lucky Thorat, and Prabhas Kasanya**  
 *Department of Physics, Institute for Excellence in Higher Education (IEHE), Bhopal | College Model Competition Project 2026*
@@ -12,7 +12,7 @@ Built by **Ram Vishwakarma, Parth Thakur, Lucky Thorat, and Prabhas Kasanya**
 
 ## 🌌 Overview
 
-**Three-Body Dynamics** is a real-time, interactive, GPU-accelerated numerical simulator and astrophysics laboratory exploring Henri Poincaré's celebrated non-linear three-body problem. Powered by Three.js and React 18, the simulator couples high-precision numerical integrators (Runge-Kutta 4th Order, Symplectic Velocity Verlet, and Euler) with photorealistic 3D celestial rendering, dynamic spacetime curvature visualization, Lagrange equilibrium solvers ($L_1–L_5$), real-time Lyapunov exponent chaos estimation, Web Audio gravitational sonification, and a Groq-powered AI physics tutor.
+**Three-Body Dynamics** is a real-time, interactive 3D numerical simulator and astrophysics laboratory exploring Henri Poincaré's celebrated non-linear three-body problem. Powered by Three.js/WebGL for 3D rendering and JavaScript CPU numerical integration (Runge-Kutta 4th Order, Symplectic Velocity Verlet, and Euler), the simulator combines celestial visualization, Newtonian scalar-potential relief (SpaceGrid), Lagrange CR3BP estimates ($L_1–L_5$), live Benettin finite-time chaos divergence estimation, Web Audio telemetry sonification, and an optional BYOK Groq-powered AI physics tutor.
 
 Designed for physics students, educators, and astronomy enthusiasts, the simulation enables deep mathematical exploration of orbital resonances, deterministic chaos, and conservation laws in an intuitive, observatory-grade interface.
 
@@ -22,20 +22,20 @@ Designed for physics students, educators, and astronomy enthusiasts, the simulat
 
 | Domain | Detailed Description |
 |---|---|
-| **Photorealistic Visuals** | Ultra-optimized 3D GLB celestial models (**Sun**, **Jupiter**, **Mars**) featuring authentic PBR textures, atmospheric Fresnel glow shaders, and an astronomical pure white deep-space starfield. |
+| **Illustrative 3D Models** | Optimized 3D GLB celestial skins (**Sun**, **Jupiter**, **Mars**) with Fresnel atmospheric glow shaders and a deep-space starfield (visual scale only, not physical radii). |
 | **High-Contrast Celestial Models** | Swapped dark-space planetary bodies with a radiant, banded gas giant (**Jupiter** at $R = 0.17$), ensuring vibrant visibility against the deep cosmos without lighting occlusion. |
 | **Trajectory Trails** | Real-time continuous 3D historical path tracking with independent color coding (Sun: Solar Amber `#ffbe40`, Jupiter: Banded Ochre `#e2b078`, Mars: Coral-Red `#ff5733`), smooth tail-to-head gradient, and zero-jump memory management. |
 | **Ultra-Fast 3D Asset Loading** | All GLB models compressed by **~94%** down to a total payload of **~2.18 MB** across all bodies, loaded via parallel browser preloading and cached permanently with immutable HTTP headers. |
-| **Dynamic Collision Warning HUD** | Real-time close encounter & collision alerts featuring screen-space occlusion avoidance, draggable positioning, and compact minimization mode so orbits remain visible. |
+| **Close-Approach HUD** | Real-time close-approach alerts with screen-space occlusion avoidance and draggable positioning (point-mass pass-through; no physical collision model). |
 | **Physics Engine** | 4th-Order Runge-Kutta (RK4), symplectic Velocity Verlet, and Euler integrators with step-doubling adaptive time-stepping, pairwise symmetric force evaluation, and Plummer singularity softening. |
 | **Lagrange Equilibrium** | Instantaneous CR3BP rotating-frame solver using bracketed bisection for $L_1, L_2, L_3$ and Gascheau mass-ratio stability classification for $L_4, L_5$. |
-| **Spacetime Mesh** | 3D tension-colored fabric mesh dynamically warped according to the exact gravitational potential well $U(\vec{r})$ with zero-allocation math routines. |
-| **Chaos Lab** | Real-time twin system perturbation ($A/B$) with synchronized integration steps and finite-time positional divergence rate ($\lambda_{\text{FT}}$) estimation. |
-| **Gravitational Field** | Directional field lines, magnitude-encoded vector fields, potential well heatmap contours, and tracer particle flow. |
-| **Gravitational Audio** | Procedural Web Audio API sonification of orbital acceleration, gravitational wave chirps on close approach, and deep-space cosmic drone. |
-| **Phase Space Analysis** | 2D $(x, v_x)$ state-space attractor trajectories, energy/momentum conservation charts, and CSV/JSON data export. |
-| **AI Physics Tutor & Copilot** | Groq-powered assistant featuring **KaTeX LaTeX math typesetting**, responsive Markdown tables, **autonomous background simulation control via chat**, interactive action chips, live telemetry awareness, TTS voice narration, and physics quizzes. |
-| **Orbit Presets & Choreographies** | Includes **Chenciner–Montgomery Figure-8**, **Lagrange Equilateral Triangle**, Solar Planetary System, Hierarchical Triple, Equal-Mass Chaos, and Restricted 3-Body regimes. |
+| **Potential Relief (SpaceGrid)** | Indexed triangulated mesh mapping Newtonian scalar potential $\Phi_\epsilon(\vec{r})$ via a bounded $\tanh$ relief scale (not literal spacetime curvature). |
+| **Chaos Lab** | Real-time twin system perturbation ($A/B$) with synchronized integration steps and live Benettin finite-time Lyapunov divergence estimation. |
+| **Gravitational Field** | RK4-integrated field lines, softened vector fields, marching-squares potential contours, and RK4-integrated massless test particles. |
+| **Orbital Sonification** | Procedural Web Audio API telemetry sonification on close approach and ambient cosmic drone. |
+| **Phase Space Analysis** | 2D $(x, v_x)$ state-space trajectories, energy/momentum conservation charts, CSV export, and versioned reproducible experiment JSON export/import. |
+| **AI Physics Tutor & Copilot** | Optional BYOK Groq-powered assistant featuring **KaTeX LaTeX math typesetting**, Markdown tables, simulation control via chat, and physics quizzes. |
+| **Orbit Presets & Ephemeris** | Includes **Solar System (JPL J2000.0)** (DE441 Sun–Jupiter–Mars snapshot), **Normalized Planetary Analogue**, **Figure-8**, **Lagrange Equilateral Triangle**, Hierarchical Triple, Equal-Mass Chaos, and Restricted 3-Body regimes. |
 | **Camera & Control** | 9 camera modes (Free Orbit, Follow Body 1–3, Follow COM, Orthographic Top/Front/Side, Auto Orbit), full hotkey suite. |
 
 ---

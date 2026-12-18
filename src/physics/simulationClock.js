@@ -1,6 +1,7 @@
 import { SOFTENING_SQ } from './vectorMath.js';
 import { minPairDistance } from './conservation.js';
 import { integrateStep, stepDoubling, computeNextAdaptiveDt } from './integrators.js';
+import { renormalizeTwinState } from './chaos.js';
 import { vLen } from './vectorMath.js';
 
 export const MAX_WALL_FRAME_DT = 0.05; // Deliberate wall-clock frame cap (prevents huge bursts after stalls)
@@ -42,13 +43,18 @@ export function advanceSimulationFrame(
     if (sim.adaptiveOn) {
       const hAttempt = Math.min(sim.dt, remaining);
       const isTerminalPartial = remaining < sim.dtMin - 1e-12;
-      // Note: primary reference trajectory controls adaptive acceptance; chaos twin receives identical accepted steps.
-      const { result, err } = stepDoubling(sim.state, sim.masses, sim.G, hAttempt, {
+      const tolOpts = {
         softeningSq: softSq,
         atolPosition: sim.atolPosition ?? sim.tolerance,
         atolVelocity: sim.atolVelocity ?? sim.tolerance,
         rtol: sim.tolerance,
-      });
+      };
+      const primaryStep = stepDoubling(sim.state, sim.masses, sim.G, hAttempt, tolOpts);
+      const twinStep =
+        sim.chaosOn && sysB
+          ? stepDoubling(sysB.state, sim.masses, sim.G, hAttempt, tolOpts)
+          : null;
+      const err = twinStep ? Math.max(primaryStep.err, twinStep.err) : primaryStep.err;
 
       if (!Number.isFinite(err) || err > 1.0) {
         if (!isTerminalPartial && hAttempt > sim.dtMin + 1e-12) {
@@ -66,15 +72,24 @@ export function advanceSimulationFrame(
         }
       }
 
-      sim.state = result;
+      sim.state = primaryStep.result;
       sim.simTime += hAttempt;
       remaining -= hAttempt;
       if (!isTerminalPartial && (hAttempt >= sim.dt - 1e-12 || err < 0.5)) {
         sim.dt = computeNextAdaptiveDt(hAttempt, err, sim.dtMin, sim.dtMax);
       }
 
-      if (sim.chaosOn && sysB) {
-        sysB.state = integrateStep(sysB.state, sim.masses, sim.G, hAttempt, 'rk4', softSq);
+      if (sim.chaosOn && sysB && twinStep) {
+        sysB.state = twinStep.result;
+        sim.chaosRenormAccum = (sim.chaosRenormAccum || 0) + hAttempt;
+        const renormInterval = sim.chaosRenormInterval || 0.25;
+        if (sim.chaosRenormAccum >= renormInterval) {
+          const renorm = renormalizeTwinState(sim.state, sysB.state, sim.epsilon || 1e-6, { LStar: 1, TStar: 1 });
+          sysB.state = renorm.stateB;
+          sim.chaosLogAccum = (sim.chaosLogAccum || 0) + renorm.logFactor;
+          sim.chaosRenormCount = (sim.chaosRenormCount || 0) + 1;
+          sim.chaosRenormAccum = 0;
+        }
       }
     } else {
       const minD = minPairDistance(sim.state);
@@ -86,6 +101,15 @@ export function advanceSimulationFrame(
 
       if (sim.chaosOn && sysB) {
         sysB.state = integrateStep(sysB.state, sim.masses, sim.G, h, sim.integrator, softSq);
+        sim.chaosRenormAccum = (sim.chaosRenormAccum || 0) + h;
+        const renormInterval = sim.chaosRenormInterval || 0.25;
+        if (sim.chaosRenormAccum >= renormInterval) {
+          const renorm = renormalizeTwinState(sim.state, sysB.state, sim.epsilon || 1e-6, { LStar: 1, TStar: 1 });
+          sysB.state = renorm.stateB;
+          sim.chaosLogAccum = (sim.chaosLogAccum || 0) + renorm.logFactor;
+          sim.chaosRenormCount = (sim.chaosRenormCount || 0) + 1;
+          sim.chaosRenormAccum = 0;
+        }
       }
     }
 

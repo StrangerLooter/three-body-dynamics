@@ -11,12 +11,6 @@ export const BODY_MODELS = [
   '/models/mars.glb',
 ];
 
-// Fallback high-resolution planetary textures
-export const BODY_TEXTURES = [
-  'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/planets/earth_atmos_2048.jpg',
-  'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/planets/earth_atmos_2048.jpg',
-  'https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/planets/moon_1024.jpg',
-];
-
-export const BODY_ROT_SPEED = [0.05, 0.08, 0.11]; // rad/s, self-rotation
+// Illustrative self-rotation speeds (rad/s) for visual GLB skins only (not physical spin periods)
+export const BODY_ROT_SPEED = [0.05, 0.08, 0.11];
 export const TRAIL_LENGTH = 1200;

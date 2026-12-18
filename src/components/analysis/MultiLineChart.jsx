@@ -1,14 +1,32 @@
 import React from 'react';
 
-function buildSvgPath(values, w, h, min, max) {
+function arrayMinMax(arr) {
+  let min = Infinity;
+  let max = -Infinity;
+  for (let i = 0; i < arr.length; i++) {
+    const v = arr[i];
+    if (!Number.isFinite(v)) continue;
+    if (v < min) min = v;
+    if (v > max) max = v;
+  }
+  return min === Infinity ? { min: 0, max: 1, empty: true } : { min, max, empty: false };
+}
+
+function buildSvgPath(values, tArr, w, h, min, max, tMin, tMax) {
   const nv = values.length;
   if (nv < 2) return '';
   const range = max - min || 1;
+  const useT = Array.isArray(tArr) && tArr.length >= nv && tMax > tMin;
+  const tRange = tMax - tMin || 1;
   let d = '';
+  let started = false;
   for (let i = 0; i < nv; i++) {
-    const x = (i / (nv - 1)) * w;
-    const y = h - ((values[i] - min) / range) * h;
-    d += `${i === 0 ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)} `;
+    const v = values[i];
+    if (!Number.isFinite(v)) continue;
+    const x = useT ? ((tArr[i] - tMin) / tRange) * w : (i / (nv - 1)) * w;
+    const y = h - ((v - min) / range) * h;
+    d += `${!started ? 'M' : 'L'}${x.toFixed(1)},${y.toFixed(1)} `;
+    started = true;
   }
   return d;
 }
@@ -36,10 +54,10 @@ export function MultiLineChart({ series, tArr, isPhaseSpace = false }) {
     const allX = series.flatMap((s) => s.xValues || []).filter(Number.isFinite);
     const allY = series.flatMap((s) => s.yValues || []).filter(Number.isFinite);
 
-    let xMin = allX.length ? Math.min(...allX) : -1;
-    let xMax = allX.length ? Math.max(...allX) : 1;
-    let yMin = allY.length ? Math.min(...allY) : -1;
-    let yMax = allY.length ? Math.max(...allY) : 1;
+    let { min: xMin, max: xMax, empty: xEmpty } = arrayMinMax(allX);
+    let { min: yMin, max: yMax, empty: yEmpty } = arrayMinMax(allY);
+    if (xEmpty) { xMin = -1; xMax = 1; }
+    if (yEmpty) { yMin = -1; yMax = 1; }
 
     if (xMin === xMax) { xMin -= 1; xMax += 1; }
     if (yMin === yMax) { yMin -= 1; yMax += 1; }
@@ -123,10 +141,13 @@ export function MultiLineChart({ series, tArr, isPhaseSpace = false }) {
     );
   }
 
-  // Time-Series Mode
-  const allVals = series.flatMap((s) => s.values).filter((v) => Number.isFinite(v));
-  let min = allVals.length ? Math.min(...allVals) : 0;
-  let max = allVals.length ? Math.max(...allVals) : 1;
+  // Time-Series Mode (plotted against actual simulation timestamps tArr)
+  const allVals = series.flatMap((s) => s.values);
+  let { min, max, empty } = arrayMinMax(allVals);
+  if (empty) {
+    min = 0;
+    max = 1;
+  }
   if (min === max) {
     min -= 1;
     max += 1;
@@ -170,7 +191,7 @@ export function MultiLineChart({ series, tArr, isPhaseSpace = false }) {
       {series.map((s) => (
         <path
           key={s.name}
-          d={buildSvgPath(s.values, width, height, min, max)}
+          d={buildSvgPath(s.values, tArr, width, height, min, max, tMin, tMax)}
           fill="none"
           stroke={s.color}
           strokeWidth="1.6"

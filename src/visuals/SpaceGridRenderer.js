@@ -137,12 +137,12 @@ export class SpaceGridRenderer {
   }
 
   _computeSignature(sim) {
-    const p0 = sim.state.pos[0];
-    const p1 = sim.state.pos[1];
-    const p2 = sim.state.pos[2];
+    const posStr = sim.state.pos
+      .map((p) => `${p[0]},${p[1]},${p[2]}`)
+      .join(';');
     const m = sim.masses;
     const soft = sim.softeningSq ?? SOFTENING_SQ;
-    return `${sim.simTime.toFixed(5)}|${m[0]},${m[1]},${m[2]}|${soft}|${this.planeMode}|${this.gridN}|${p0[0].toFixed(4)},${p1[0].toFixed(4)},${p2[0].toFixed(4)}`;
+    return `${sim.simTime}|${sim.G}|${m[0]},${m[1]},${m[2]}|${soft}|${this.planeMode}|${this.gridN}|${posStr}`;
   }
 
   update(frameDt, sim) {
@@ -186,6 +186,7 @@ export class SpaceGridRenderer {
 
     this.geometry.attributes.position.needsUpdate = true;
     this.geometry.attributes.color.needsUpdate = true;
+    this.geometry.computeBoundingSphere();
   }
 
   dispose() {

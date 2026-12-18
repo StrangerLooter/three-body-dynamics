@@ -94,8 +94,23 @@ export function computeSamplingPlaneBasis(
     const L = computeAngularMomentum(state, masses);
     normal = normalizeVec(L);
   }
+  // If L ~ 0 (e.g. planar Figure-8 choreography), derive plane normal from 3-body triangle or position-velocity cross
+  if (!normal && state?.pos && state.pos.length >= 3) {
+    const p1 = state.pos[0];
+    const p2 = state.pos[1];
+    const p3 = state.pos[2];
+    const e1 = [p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2]];
+    const e2 = [p3[0] - p1[0], p3[1] - p1[1], p3[2] - p1[2]];
+    normal = normalizeVec(vCross(e1, e2));
+    if (!normal && state?.vel && state.vel.length >= 2) {
+      const v1 = state.vel[0];
+      const v2 = state.vel[1];
+      const dv = [v2[0] - v1[0], v2[1] - v1[1], v2[2] - v1[2]];
+      normal = normalizeVec(vCross(e1, dv));
+    }
+  }
   if (!normal) {
-    normal = prevBasis?.normal ? [...prevBasis.normal] : [0, 1, 0];
+    normal = [0, 1, 0];
   } else if (prevBasis?.normal && vDot(normal, prevBasis.normal) < -0.95) {
     // Avoid abrupt 180-degree flips across zero-momentum crossings
     normal = vScale(normal, -1);
