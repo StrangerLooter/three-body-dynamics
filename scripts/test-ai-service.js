@@ -90,6 +90,9 @@ assert.strictEqual(actionsInvoked.preset, 'figureEight', 'Preset figureEight loa
 res = parseNaturalLanguageCommand('switch to verlet integrator', testActions);
 assert.strictEqual(actionsInvoked.integrator, 'verlet', 'Verlet integrator set');
 
+res = parseNaturalLanguageCommand('switch to yoshida4 integrator', testActions);
+assert.strictEqual(actionsInvoked.integrator, 'yoshida4', 'Yoshida4 integrator set');
+
 res = parseNaturalLanguageCommand('trails on', testActions);
 assert.strictEqual(actionsInvoked.trails, true, 'Trails enabled');
 

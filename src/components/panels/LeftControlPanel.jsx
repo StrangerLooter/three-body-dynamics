@@ -229,6 +229,7 @@ export function LeftControlPanel({
             >
               <option value="rk4">RK4</option>
               <option value="verlet">VERLET</option>
+              <option value="yoshida4">YOSHIDA 4</option>
               <option value="euler">EULER</option>
             </select>
           </Row>
@@ -383,7 +384,7 @@ export function LeftControlPanel({
                 {timeReversed ? '⟲ REVERSED (v → −v)' : '⇄ FLIP VELOCITIES (v → −v)'}
               </SmallBtn>
               <div className="text-[9px] text-slate-400 leading-tight">
-                Verlet is time-reversible; RK4/Euler show irreversible drift.
+                Verlet &amp; Yoshida4 are time-reversible/symplectic; RK4/Euler show irreversible drift.
               </div>
             </div>
           )}

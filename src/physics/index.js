@@ -14,3 +14,6 @@ export * from './ftle.js';
 export * from './jacobi.js';
 export * from './prng.js';
 export * from './units.js';
+export * from './variational.js';
+export * from './coordinates.js';
+export * from './periodicOrbits.js';

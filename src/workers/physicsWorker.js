@@ -15,16 +15,17 @@ self.onmessage = (e) => {
     if (payload.overrides) {
       Object.assign(workerSim, payload.overrides);
     }
-    const prevState = workerSim.state;
+    let prevSubState = workerSim.state;
     const crossings = [];
     const res = advanceSimulationFrame(workerSim, {
       frameDt: payload.frameDt,
       sysB: workerSysB,
       onSubstep: () => {
         if (payload.poincareBodyIndex != null) {
-          const hit = detectPoincareCrossing(prevState, workerSim.state, payload.poincareBodyIndex);
+          const hit = detectPoincareCrossing(prevSubState, workerSim.state, payload.poincareBodyIndex, workerSim.dt);
           if (hit) crossings.push(hit);
         }
+        prevSubState = workerSim.state;
       },
     });
     self.postMessage({

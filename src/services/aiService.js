@@ -131,7 +131,7 @@ export const GROQ_IDENTITY_LINE =
 export const SYSTEM_PROMPTS = {
   normal:
     `You are PHYSICS COPILOT, a premier scientific AI workstation assistant powered by Groq AI and embedded directly inside an interactive 3D Three-Body Gravitational Dynamics simulation. ` +
-    `Your purpose is to assist users with orbital mechanics, Newtonian gravitation, conservation laws, numerical integration methods (RK4, Velocity Verlet, Euler), and chaos dynamics. ` +
+    `Your purpose is to assist users with orbital mechanics, Newtonian gravitation, conservation laws, numerical integration methods (RK4, Velocity Verlet, Yoshida4, Euler), and chaos dynamics. ` +
     `Always cite live telemetry when relevant. Keep answers focused, crisp, and understandable. ` +
     `${FORMAT_RULES} ${GROQ_IDENTITY_LINE} ${TEAM_LINE}`,
 
@@ -159,7 +159,7 @@ export const SYSTEM_PROMPTS = {
 
   code:
     `You are PHYSICS COPILOT in COMPUTATIONAL PHYSICS & NUMERICAL METHODS mode, powered by Groq AI. ` +
-    `Explain numerical schemes: RK4 (O(dt^4)), Velocity Verlet (symplectic kick-drift-kick), Euler. Keep snippets clean. ` +
+    `Explain numerical schemes: RK4 (O(dt^4)), Velocity Verlet (symplectic O(dt^2)), Yoshida4 (symplectic O(dt^4)), Euler. Keep snippets clean. ` +
     `${FORMAT_RULES} ${GROQ_IDENTITY_LINE} ${TEAM_LINE}`,
 
   quiz:
@@ -229,9 +229,6 @@ export async function callGroqChat({
   signal = null,
 }) {
   const effectiveKey = apiKey || getStoredApiKey();
-  if (!effectiveKey) {
-    throw new Error('Groq API Key is missing. Please click ⚙ in the header to enter your free Groq API key.');
-  }
 
   // 1. Check in-memory semantic cache for recent query
   const lastUserMsg = messages.length > 0 && messages[messages.length - 1].role === 'user'
@@ -274,6 +271,36 @@ export async function callGroqChat({
     }
     return m;
   });
+
+  // If no client-side BYOK key is provided, try serverless /api/chat proxy first
+  if (!effectiveKey) {
+    if (typeof window !== 'undefined') {
+      try {
+        const proxyRes = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model,
+            messages: [{ role: 'system', content: systemContent }, ...compactedMessages],
+            temperature,
+            top_p,
+            max_tokens,
+          }),
+          signal: signal || undefined,
+        });
+        if (proxyRes.ok) {
+          const data = await proxyRes.json();
+          const raw = data.choices?.[0]?.message?.content || '(No response received)';
+          const cleaned = stripThinkTags(raw);
+          if (lastUserMsg && cleaned) setCachedAnswer(lastUserMsg, mode, cleaned);
+          return cleaned;
+        }
+      } catch (proxyErr) {
+        if (proxyErr?.name === 'AbortError' || signal?.aborted) throw proxyErr;
+      }
+    }
+    throw new Error('Groq API Key is missing. Please click ⚙ in the header to enter your free Groq API key.');
+  }
 
   // Candidate fallback models to handle 404 access restrictions gracefully
   const candidateModels = Array.from(new Set([
@@ -556,9 +583,14 @@ export function parseNaturalLanguageCommand(text, actions = {}) {
     lower.startsWith('switch to') ||
     lower.startsWith('use ') ||
     lower.startsWith('set integrator') ||
-    ['rk4', 'verlet', 'euler'].includes(lower)
+    ['rk4', 'verlet', 'yoshida4', 'yoshida', 'euler'].includes(lower)
   ) {
-    if (lower.includes('verlet')) {
+    if (lower.includes('yoshida')) {
+      if (actions.setIntegrator) {
+        actions.setIntegrator('yoshida4');
+        return '⚙ **Action Executed**: Integrator changed to Yoshida 4th-Order (Symplectic $O(dt^4)$).';
+      }
+    } else if (lower.includes('verlet')) {
       if (actions.setIntegrator) {
         actions.setIntegrator('verlet');
         return '⚙ **Action Executed**: Integrator changed to Velocity Verlet (Symplectic $O(dt^2)$).';
@@ -670,7 +702,7 @@ export function parseNaturalLanguageCommand(text, actions = {}) {
       `• Reset/Step: "reset", "step"\n` +
       `• Speed: "speed 0.5", "speed 1", "speed 2"\n` +
       `• Presets: "preset figure-8", "preset solar", "preset triangle", "preset hierarchical", "preset chaos", "preset restricted"\n` +
-      `• Integrator: "integrator rk4", "integrator verlet", "integrator euler"\n` +
+      `• Integrator: "integrator rk4", "integrator verlet", "integrator yoshida4", "integrator euler"\n` +
       `• Visualizations: "trails on/off", "vectors on/off", "lagrange on/off"\n` +
       `• Chaos: "chaos on", "chaos off"\n` +
       `• Mass: "set mass of body 1 to 2.5"`

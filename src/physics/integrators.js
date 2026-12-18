@@ -61,11 +61,26 @@ export function stepRK4(state, masses, G, dt, softeningSq = SOFTENING_SQ) {
 }
 
 /**
+ * Fourth-Order Symplectic Yoshida Composition Integrator (fixed timestep).
+ * Composes three 2nd-order symplectic Velocity Verlet steps with weights (w1, w0, w1),
+ * where w1 = 1 / (2 - 2^(1/3)) and w0 = -2^(1/3) / (2 - 2^(1/3)) (w0 < 0 backward substep).
+ */
+export function stepYoshida4(state, masses, G, dt, softeningSq = SOFTENING_SQ) {
+  const cbrt2 = Math.cbrt(2);
+  const w1 = 1 / (2 - cbrt2);
+  const w0 = -cbrt2 / (2 - cbrt2);
+  const s1 = stepVelocityVerlet(state, masses, G, w1 * dt, softeningSq);
+  const s2 = stepVelocityVerlet(s1, masses, G, w0 * dt, softeningSq);
+  return stepVelocityVerlet(s2, masses, G, w1 * dt, softeningSq);
+}
+
+/**
  * Dynamic integrator dispatcher
  */
 export function integrateStep(state, masses, G, dt, method = 'rk4', softeningSq = SOFTENING_SQ) {
   if (method === 'euler') return stepEuler(state, masses, G, dt, softeningSq);
-  if (method === 'verlet') return stepVelocityVerlet(state, masses, G, dt, softeningSq);
+  if (method === 'verlet' || method === 'leapfrog') return stepVelocityVerlet(state, masses, G, dt, softeningSq);
+  if (method === 'yoshida4') return stepYoshida4(state, masses, G, dt, softeningSq);
   return stepRK4(state, masses, G, dt, softeningSq);
 }
 
@@ -87,6 +102,8 @@ export function stepDoubling(
     atolPosition = null,
     atolVelocity = null,
     rtol = 1e-6,
+    LStar = 1.0,
+    TStar = 1.0,
   } = {}
 ) {
   if (!state || !Array.isArray(state.pos) || !Array.isArray(state.vel)) {
@@ -99,6 +116,10 @@ export function stepDoubling(
   if (!Number.isFinite(dt) || dt <= 0) {
     throw new Error(`Invalid timestep dt=${dt} in stepDoubling`);
   }
+  if (!Number.isFinite(LStar) || LStar <= 0 || !Number.isFinite(TStar) || TStar <= 0) {
+    throw new Error(`Invalid characteristic scales LStar=${LStar}, TStar=${TStar}`);
+  }
+  const VStar = LStar / TStar;
 
   const aPos = atolPosition ?? atol;
   const aVel = atolVelocity ?? atol;
@@ -112,6 +133,28 @@ export function stepDoubling(
   const full = stepRK4(state, masses, G, dt, softeningSq);
   const halfA = stepRK4(state, masses, G, dt / 2, softeningSq);
   const halfB = stepRK4(halfA, masses, G, dt / 2, softeningSq);
+
+  // Compute COM position & velocity for coordinate-independent (translation & Galilean-boost invariant) error scaling
+  let totalM = 0;
+  const comPF = [0, 0, 0], comPH = [0, 0, 0], comVF = [0, 0, 0], comVH = [0, 0, 0];
+  for (let i = 0; i < n; i++) {
+    const m = masses[i];
+    totalM += m;
+    for (let k = 0; k < 3; k++) {
+      comPF[k] += m * full.pos[i][k];
+      comPH[k] += m * halfB.pos[i][k];
+      comVF[k] += m * full.vel[i][k];
+      comVH[k] += m * halfB.vel[i][k];
+    }
+  }
+  if (totalM > 0) {
+    for (let k = 0; k < 3; k++) {
+      comPF[k] /= totalM;
+      comPH[k] /= totalM;
+      comVF[k] /= totalM;
+      comVH[k] /= totalM;
+    }
+  }
 
   let normSumSq = 0;
   let rawSumSq = 0;
@@ -127,12 +170,12 @@ export function stepDoubling(
         return { result: halfB, err: Infinity, rawErr: Infinity };
       }
 
-      const dp = (hp - fp) * inv15;
-      const dv = (hv - fv) * inv15;
+      const dp = ((hp - fp) * inv15) / LStar;
+      const dv = ((hv - fv) * inv15) / VStar;
       rawSumSq += dp * dp + dv * dv;
 
-      const scaleP = aPos + rtol * Math.max(Math.abs(fp), Math.abs(hp));
-      const scaleV = aVel + rtol * Math.max(Math.abs(fv), Math.abs(hv));
+      const scaleP = aPos + rtol * Math.max(Math.abs(fp - comPF[k]), Math.abs(hp - comPH[k])) / LStar;
+      const scaleV = aVel + rtol * Math.max(Math.abs(fv - comVF[k]), Math.abs(hv - comVH[k])) / VStar;
       normSumSq += (dp / scaleP) ** 2 + (dv / scaleV) ** 2;
     }
   }

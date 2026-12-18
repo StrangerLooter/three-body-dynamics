@@ -87,8 +87,7 @@ Because the twin trajectories are not periodically renormalized in the live over
 
 #### A. Chenciner–Montgomery Figure-Eight Orbit (2000)
 A celebrated zero-angular-momentum ($\mathbf{L} = \mathbf{0}$) choreography where three equal masses trace a single planar figure-8 path.
-- **Linear Stability (Carles Simó, 2002):** Proved linearly stable—all Floquet multipliers of the linearized Poincaré map lie strictly on the unit circle ($|\lambda_i| = 1$).
-- **Phase-Space KAM Tori:** Bounded by invariant Kolmogorov-Arnold-Moser tori, conferring long-term quasi-periodic stability against small perturbations.
+- *Literature Context (Simó, 2002):* Numerical Poincaré-map studies in the literature report linear stability for the unperturbed choreography; this application provides a monodromy matrix integrator (`computeMonodromyMatrix`) and one-period recurrence checks rather than a formal KAM tori proof.
 
 #### B. Lagrange's Equilateral Triangle Choreography (1772)
 Three equal masses placed at the vertices of an equilateral triangle rotating uniformly around their barycenter with speed $v = \sqrt{1/\sqrt{3}} \approx 0.75984$ (for $G=1, R=1, m_i=1$) form an **exact rotating central-configuration solution**.

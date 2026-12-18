@@ -588,7 +588,7 @@ export function useThreeSimulation({
           onSubstep: () => {
             pushTrailSample();
             if (historyRef.current && prevSubState) {
-              const hit = detectPoincareCrossing(prevSubState, s.state, s.selected);
+              const hit = detectPoincareCrossing(prevSubState, s.state, s.selected, s.dt);
               if (hit) {
                 historyRef.current.poincareX.push(hit.x);
                 historyRef.current.poincareVx.push(hit.vx);

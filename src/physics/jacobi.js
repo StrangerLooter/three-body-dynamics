@@ -1,14 +1,23 @@
-import { vSub, vLen } from './vectorMath.js';
+import { vSub, vLen, vCross, vDot } from './vectorMath.js';
+import { PhysicsSingularityError } from './gravity.js';
 import { verifyCircularPrimaryAssumptions } from './lagrange.js';
 
 /**
- * Normalized CR3BP effective potential Omega(x, y, z) in rotating barycentric frame.
+ * Classical unsoftened CR3BP effective potential Omega(x, y, z) in normalized rotating frame.
  * Primaries at x1 = -mu (mass 1-mu) and x2 = 1-mu (mass mu).
  */
-export function computeCR3BPEffectivePotential(x, y, z, mu) {
-  const r1 = Math.sqrt((x + mu) ** 2 + y * y + z * z + 1e-12);
-  const r2 = Math.sqrt((x - (1 - mu)) ** 2 + y * y + z * z + 1e-12);
-  return 0.5 * (x * x + y * y) + (1 - mu) / r1 + mu / r2;
+export function computeCR3BPEffectivePotential(x, y, z, mu, { allowDisplayClamp = false } = {}) {
+  const r1Sq = (x + mu) ** 2 + y * y + z * z;
+  const r2Sq = (x - (1 - mu)) ** 2 + y * y + z * z;
+  if (r1Sq <= 0 || r2Sq <= 0) {
+    if (!allowDisplayClamp) {
+      throw new PhysicsSingularityError('CR3BP effective potential singularity at primary center.');
+    }
+    const r1 = Math.sqrt(Math.max(r1Sq, 1e-12));
+    const r2 = Math.sqrt(Math.max(r2Sq, 1e-12));
+    return 0.5 * (x * x + y * y) + (1 - mu) / r1 + mu / r2;
+  }
+  return 0.5 * (x * x + y * y) + (1 - mu) / Math.sqrt(r1Sq) + mu / Math.sqrt(r2Sq);
 }
 
 /**
@@ -54,29 +63,39 @@ export function computeJacobiFromLabState(state, masses, G = 1) {
     (m1 * state.vel[i1][2] + m2 * state.vel[i2][2]) / M,
   ];
 
-  // Orthonormal rotating basis in x-y plane
-  const ux = rRel[0] / R;
-  const uy = rRel[1] / R;
-  const vxAxis = -uy;
-  const vyAxis = ux;
+  // General 3D orthonormal rotating basis:
+  // e_x = r_12 / |r_12|, e_z = (r_12 x v_12) / |r_12 x v_12|, e_y = e_z x e_x
+  const vRel = vSub(state.vel[i2], state.vel[i1]);
+  const ex = [rRel[0] / R, rRel[1] / R, rRel[2] / R];
+  const hVec = vCross(rRel, vRel);
+  const hLen = vLen(hVec);
+  if (hLen < 1e-10) {
+    return { cj: null, mu, isValidCR3BP: false, omega: 0 };
+  }
+  const ez = [hVec[0] / hLen, hVec[1] / hLen, hVec[2] / hLen];
+  const ey = vCross(ez, ex);
 
   const omega = Math.sqrt((G * M) / (R * R * R));
   const vScale = omega * R;
 
-  const dx = state.pos[i3][0] - comPos[0];
-  const dy = state.pos[i3][1] - comPos[1];
-  const dz = state.pos[i3][2] - comPos[2];
-  const xRot = (dx * ux + dy * uy) / R;
-  const yRot = (dx * vxAxis + dy * vyAxis) / R;
-  const zRot = dz / R;
+  const dr = [
+    state.pos[i3][0] - comPos[0],
+    state.pos[i3][1] - comPos[1],
+    state.pos[i3][2] - comPos[2],
+  ];
+  const xRot = vDot(dr, ex) / R;
+  const yRot = vDot(dr, ey) / R;
+  const zRot = vDot(dr, ez) / R;
 
-  const dvx = state.vel[i3][0] - comVel[0];
-  const dvy = state.vel[i3][1] - comVel[1];
-  const dvz = state.vel[i3][2] - comVel[2];
+  const dv = [
+    state.vel[i3][0] - comVel[0],
+    state.vel[i3][1] - comVel[1],
+    state.vel[i3][2] - comVel[2],
+  ];
   // Rotating frame velocity: v_rot = v_inertial - omega x r
-  const vxRot = (dvx * ux + dvy * uy) / vScale + yRot;
-  const vyRot = (dvx * vxAxis + dvy * vyAxis) / vScale - xRot;
-  const vzRot = dvz / vScale;
+  const vxRot = vDot(dv, ex) / vScale + yRot;
+  const vyRot = vDot(dv, ey) / vScale - xRot;
+  const vzRot = vDot(dv, ez) / vScale;
 
   const cj = computeJacobiConstant([xRot, yRot, zRot], [vxRot, vyRot, vzRot], mu);
   const check = verifyCircularPrimaryAssumptions(state, masses, G);
@@ -104,7 +123,7 @@ export function computeZVCContourSegments({
     const x = -extent + ix * step;
     for (let iy = 0; iy < gridN; iy++) {
       const y = -extent + iy * step;
-      grid[ix * gridN + iy] = 2 * computeCR3BPEffectivePotential(x, y, 0, mu);
+      grid[ix * gridN + iy] = 2 * computeCR3BPEffectivePotential(x, y, 0, mu, { allowDisplayClamp: true });
     }
   }
 
@@ -134,10 +153,22 @@ export function computeZVCContourSegments({
       if (mask === 0 || mask === 15) continue;
 
       const pts = [];
-      if ((v00 >= cj) !== (v10 >= cj)) pts.push(lerpEdge([x0, y0], [x1, y0], v00, v10));
-      if ((v10 >= cj) !== (v11 >= cj)) pts.push(lerpEdge([x1, y0], [x1, y1], v10, v11));
-      if ((v11 >= cj) !== (v01 >= cj)) pts.push(lerpEdge([x1, y1], [x0, y1], v11, v01));
-      if ((v01 >= cj) !== (v00 >= cj)) pts.push(lerpEdge([x0, y1], [x0, y0], v01, v00));
+      if ((v00 >= cj) !== (v10 >= cj)) pts.push(lerpEdge([x0, y0], [x1, y0], v00, v10)); // bottom
+      if ((v10 >= cj) !== (v11 >= cj)) pts.push(lerpEdge([x1, y0], [x1, y1], v10, v11)); // right
+      if ((v11 >= cj) !== (v01 >= cj)) pts.push(lerpEdge([x1, y1], [x0, y1], v11, v01)); // top
+      if ((v01 >= cj) !== (v00 >= cj)) pts.push(lerpEdge([x0, y1], [x0, y0], v01, v00)); // left
+
+      // Asymptotic decider for ambiguous saddle cells (masks 5 and 10)
+      if (pts.length === 4) {
+        const vCenter = 0.25 * (v00 + v10 + v11 + v01);
+        const centerInside = vCenter >= cj;
+        if ((mask === 5 && !centerInside) || (mask === 10 && centerInside)) {
+          // Pair (0, 3) and (1, 2)
+          const tmp = pts[1];
+          pts[1] = pts[3];
+          pts[3] = tmp;
+        }
+      }
 
       for (let k = 0; k + 1 < pts.length; k += 2) {
         if (segCount >= maxSegments) return segCount;
