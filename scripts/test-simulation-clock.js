@@ -159,7 +159,26 @@ function makeMockSim(presetKey = 'figureEight', overrides = {}) {
   advanceSimulationFrame(simTwin, { frameDt: 0.016, sysB });
   assert(Math.abs(simTwin.simTime - 0.016) < 1e-12, 'Adaptive twin run must reach exact requested time');
   assert(sysB.state.pos[0].every(Number.isFinite), 'Chaos twin state must remain finite');
-  console.log('  ✅ PASS: Priority 2 adaptive validation, tolerances, partial steps & twin sync verified\n');
+  console.log('  ✅ PASS: Priority 2 adaptive validation, tolerances, partial steps & twin sync verified');
+}
+
+// 6. Collision, escape & non-finite state guards
+{
+  const simCol = makeMockSim('figureEight', { dt: 0.001 });
+  simCol.state.pos[1] = [0.005, 0, 0]; // < 0.02 from body 0
+  let collisionPair = null;
+  let escapedBody = null;
+  simCol.state.pos[2] = [100, 0, 0]; // > escapeRadius=50
+  advanceSimulationFrame(simCol, {
+    frameDt: 0.001,
+    collisionRadius: 0.02,
+    escapeRadius: 50,
+    onCollisionEvent: (pair) => (collisionPair = pair),
+    onEscapeEvent: (body) => (escapedBody = body),
+  });
+  assert.deepStrictEqual(collisionPair, [0, 1], 'Should fire onCollisionEvent for pair [0,1]');
+  assert.strictEqual(escapedBody, 2, 'Should fire onEscapeEvent for body 2');
+  console.log('  ✅ PASS: Collision and escape event callbacks verified\n');
 }
 
 console.log('🎉 All Simulation Clock tests completed successfully!');

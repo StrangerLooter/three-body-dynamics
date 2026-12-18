@@ -11,15 +11,10 @@ import {
   vDot,
 } from '../physics/index.js';
 
-export const GROQ_STORAGE_KEY = 'groq_api_key';
+import { DEFAULT_MODEL_ID, AVAILABLE_MODELS } from '../constants/ai.js';
 
-export const AVAILABLE_MODELS = [
-  { id: 'openai/gpt-oss-120b', label: 'GPT-OSS 120B (Default)', description: 'Balanced reasoning & physics capability' },
-  { id: 'llama-3.1-8b-instant', label: 'Llama 3.1 8B Instant', description: 'Ultra-low latency real-time reasoning' },
-  { id: 'llama3-70b-8192', label: 'Llama 3 70B', description: 'High capability open model' },
-  { id: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B', description: 'Flagship open weights model' },
-  { id: 'mixtral-8x7b-32768', label: 'Mixtral 8x7B', description: 'High context window' },
-];
+export const GROQ_STORAGE_KEY = 'groq_api_key';
+export { DEFAULT_MODEL_ID, AVAILABLE_MODELS };
 
 export function getStoredApiKey() {
   const envKey = (import.meta.env.VITE_GROQ_API_KEY || '').trim();
@@ -27,7 +22,7 @@ export function getStoredApiKey() {
   try {
     const fromStorage = window.localStorage.getItem(GROQ_STORAGE_KEY);
     if (fromStorage && fromStorage.trim()) return fromStorage.trim();
-  } catch (e) {}
+  } catch (e) { }
   return '';
 }
 
@@ -38,7 +33,7 @@ export function saveStoredApiKey(key) {
     } else {
       window.localStorage.removeItem(GROQ_STORAGE_KEY);
     }
-  } catch (e) {}
+  } catch (e) { }
 }
 
 export function stripThinkTags(text) {
@@ -230,7 +225,7 @@ export async function callGroqChat({
   messages,
   mode = 'normal',
   simStateSnapshot = '',
-  model = 'openai/gpt-oss-120b',
+  model = DEFAULT_MODEL_ID,
   signal = null,
 }) {
   const effectiveKey = apiKey || getStoredApiKey();
@@ -283,7 +278,7 @@ export async function callGroqChat({
   // Candidate fallback models to handle 404 access restrictions gracefully
   const candidateModels = Array.from(new Set([
     model,
-    'openai/gpt-oss-120b',
+    DEFAULT_MODEL_ID,
     'llama-3.1-8b-instant',
     'llama3-70b-8192',
     'llama3-8b-8192',
@@ -364,7 +359,7 @@ export async function callGroqChat({
     try {
       const parsed = JSON.parse(errText);
       if (parsed.error?.message) detail = parsed.error.message;
-    } catch (e) {}
+    } catch (e) { }
 
     if (res.status === 401 || res.status === 403) {
       throw new Error(`Authentication failed (${res.status}): Check your Groq API key in Settings. (${detail})`);

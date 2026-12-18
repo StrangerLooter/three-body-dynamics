@@ -45,7 +45,7 @@ function buildSvgScatterPath(xVals, yVals, w, h, xMin, xMax, yMin, yMax) {
   return d;
 }
 
-export function MultiLineChart({ series, tArr, isPhaseSpace = false }) {
+export function MultiLineChart({ series, tArr, isPhaseSpace = false, isScatter = false }) {
   const width = 600;
   const height = 128;
 
@@ -112,17 +112,33 @@ export function MultiLineChart({ series, tArr, isPhaseSpace = false }) {
           />
         )}
 
-        {/* Phase Space Trajectory Attractor Paths */}
-        {series.map((s) => (
-          <path
-            key={s.name}
-            d={buildSvgScatterPath(s.xValues, s.yValues, width, height, xMin, xMax, yMin, yMax)}
-            fill="none"
-            stroke={s.color}
-            strokeWidth="1.4"
-            opacity="0.85"
-          />
-        ))}
+        {/* Phase Space Trajectory or Poincaré Scatter */}
+        {isScatter
+          ? series.map((s) => {
+              const xVals = s.xValues || [];
+              const yVals = s.yValues || [];
+              const nv = Math.min(xVals.length, yVals.length);
+              const xRange = xMax - xMin || 1;
+              const yRange = yMax - yMin || 1;
+              const pts = [];
+              for (let i = 0; i < nv; i++) {
+                if (!Number.isFinite(xVals[i]) || !Number.isFinite(yVals[i])) continue;
+                const cx = ((xVals[i] - xMin) / xRange) * width;
+                const cy = height - ((yVals[i] - yMin) / yRange) * height;
+                pts.push(<circle key={i} cx={cx.toFixed(1)} cy={cy.toFixed(1)} r="2.1" fill={s.color} opacity="0.88" />);
+              }
+              return <g key={s.name}>{pts}</g>;
+            })
+          : series.map((s) => (
+              <path
+                key={s.name}
+                d={buildSvgScatterPath(s.xValues, s.yValues, width, height, xMin, xMax, yMin, yMax)}
+                fill="none"
+                stroke={s.color}
+                strokeWidth="1.4"
+                opacity="0.85"
+              />
+            ))}
 
         {/* Axis Limits */}
         <text x={6} y={12} fill="#64748b" fontSize="9" fontFamily="monospace">

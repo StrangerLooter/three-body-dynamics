@@ -15,6 +15,9 @@ import {
   computeAccelerations,
   computeLagrangePoints,
   advanceSimulationFrame,
+  detectPoincareCrossing,
+  computeJacobiFromLabState,
+  ftleToRGB,
   MAX_WALL_FRAME_DT,
   vLen,
   vDot,
@@ -274,6 +277,7 @@ export function useThreeSimulation({
       trailLinesRef.current.push(line);
       trailBuffersRef.current.push({
         ring: trailRing,
+        ftleRing: new Float32Array(TRAIL_LENGTH * 3),
         pos: trailPos,
         cols: trailCols,
         head: 0,
@@ -420,6 +424,16 @@ export function useThreeSimulation({
         buf.ring[idx] = pos[0];
         buf.ring[idx + 1] = pos[1];
         buf.ring[idx + 2] = pos[2];
+        if (s.ftleTrailsOn && s.chaosOn && sysBRef.current) {
+          const pB = sysBRef.current.state.pos[i];
+          const sep = Math.hypot(pos[0] - pB[0], pos[1] - pB[1], pos[2] - pB[2]);
+          const elapsed = Math.max(1e-3, s.simTime - s.chaosT0);
+          const lam = s.chaosInitialSep > 0 && sep > 0 ? Math.log(sep / s.chaosInitialSep) / elapsed : 0;
+          const rgb = ftleToRGB(lam);
+          buf.ftleRing[idx] = rgb[0];
+          buf.ftleRing[idx + 1] = rgb[1];
+          buf.ftleRing[idx + 2] = rgb[2];
+        }
         buf.head = (buf.head + 1) % TRAIL_LENGTH;
         if (buf.count < TRAIL_LENGTH) buf.count++;
         buf.dirty = true;
@@ -567,10 +581,21 @@ export function useThreeSimulation({
       const s = simRef.current;
 
       if (s.running) {
+        let prevSubState = s.state;
         const { maxSubstepSpeed, adaptiveFailure } = advanceSimulationFrame(s, {
           frameDt,
           sysB: sysBRef.current,
-          onSubstep: pushTrailSample,
+          onSubstep: () => {
+            pushTrailSample();
+            if (historyRef.current && prevSubState) {
+              const hit = detectPoincareCrossing(prevSubState, s.state, s.selected);
+              if (hit) {
+                historyRef.current.poincareX.push(hit.x);
+                historyRef.current.poincareVx.push(hit.vx);
+              }
+            }
+            prevSubState = s.state;
+          },
         });
 
         // Close-Approach Notification & Visual Effect (point-mass pass-through; no physical collision model)
@@ -781,8 +806,21 @@ export function useThreeSimulation({
               buf.dirty = false;
             }
 
-            // Recompute gradient colors only when sample count changes
-            if (n !== buf.lastRenderedCount) {
+            // Recompute gradient colors or FTLE colors
+            if (s.ftleTrailsOn && s.chaosOn && buf.ftleRing) {
+              if (n < TRAIL_LENGTH) {
+                buf.cols.set(buf.ftleRing.subarray(0, n * 3), 0);
+              } else {
+                const tailLen = (TRAIL_LENGTH - buf.head) * 3;
+                buf.cols.set(buf.ftleRing.subarray(buf.head * 3, TRAIL_LENGTH * 3), 0);
+                if (buf.head > 0) {
+                  buf.cols.set(buf.ftleRing.subarray(0, buf.head * 3), tailLen);
+                }
+              }
+              line.geometry.attributes.color.needsUpdate = true;
+              line.geometry.setDrawRange(0, n);
+              buf.lastRenderedCount = n;
+            } else if (n !== buf.lastRenderedCount) {
               const baseColor = baseTrailColors[i];
               for (let k = 0; k < n; k++) {
                 const progress = (k + 1) / n;
@@ -977,6 +1015,8 @@ export function useThreeSimulation({
           }
         }
 
+        const jacobi = computeJacobiFromLabState(s.state, s.masses, s.G);
+
         onTelemetryUpdate?.({
           running: s.running,
           simTime: s.simTime,
@@ -997,6 +1037,7 @@ export function useThreeSimulation({
           chaosLyap,
           chaosMaxSep: s.chaosMaxSep,
           chaosInitialSep: s.chaosInitialSep,
+          jacobi,
         });
       }
 

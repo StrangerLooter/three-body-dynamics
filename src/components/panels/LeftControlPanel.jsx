@@ -37,10 +37,13 @@ export function LeftControlPanel({
   chaosSep,
   chaosMaxSep,
   chaosLyap,
+  ftleTrailsOn,
+  timeReversed,
   masses,
   onTogglePlay,
   onReset,
   onStepOnce,
+  onFlipVelocities,
   onSetSpeed,
   onSetIntegrator,
   onToggleAdaptive,
@@ -179,6 +182,12 @@ export function LeftControlPanel({
               onClick={() => onLoadPreset('solarSystemJPL')}
             >
               🛰️ SOLAR SYSTEM (JPL J2000.0)
+            </PresetBtn>
+            <PresetBtn
+              active={presetKey === 'sunEarthJupiter'}
+              onClick={() => onLoadPreset('sunEarthJupiter')}
+            >
+              🌍 SUN–EARTH–JUPITER (AU/yr)
             </PresetBtn>
             <PresetBtn
               active={presetKey === 'figureEight'}
@@ -356,6 +365,26 @@ export function LeftControlPanel({
                 value={chaosLyap != null ? chaosLyap.toExponential(2) : '—'}
                 color="text-violet-300"
               />
+              <ToggleRow
+                label="FTLE TRAILS (BLUE→RED)"
+                value={!!ftleTrailsOn}
+                onChange={() => onToggleVisualFlag('ftleTrailsOn')}
+              />
+            </div>
+          )}
+          {onFlipVelocities && (
+            <div className="pt-1.5 mt-1 border-t border-white/10 space-y-1">
+              <SmallBtn
+                onClick={onFlipVelocities}
+                active={!!timeReversed}
+                label="Flip all velocities (v -> -v) for time-reversal test"
+                className="w-full"
+              >
+                {timeReversed ? '⟲ REVERSED (v → −v)' : '⇄ FLIP VELOCITIES (v → −v)'}
+              </SmallBtn>
+              <div className="text-[9px] text-slate-400 leading-tight">
+                Verlet is time-reversible; RK4/Euler show irreversible drift.
+              </div>
             </div>
           )}
         </Section>

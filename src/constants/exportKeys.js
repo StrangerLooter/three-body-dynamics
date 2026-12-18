@@ -24,6 +24,8 @@ export function makeEmptyHistory() {
     phase1Vx: [],
     phase2X: [],
     phase2Vx: [],
+    poincareX: [],
+    poincareVx: [],
   };
   EXPORT_KEYS.forEach((k) => {
     if (k !== 't') H[k] = [];

@@ -1,5 +1,6 @@
 import React, { useRef, useEffect, useState, useMemo } from 'react';
 import { FormattedMessage } from './ChatFormatter.jsx';
+import { DEFAULT_MODEL_ID } from '../../constants/ai.js';
 
 const MODE_DEFINITIONS = [
   { id: 'normal', label: 'TUTOR', desc: 'Comprehensive physics assistant' },
@@ -38,7 +39,7 @@ export function ChatPanel({
   simState = null,
   telemetry = null,
   apiKeyPresent = false,
-  currentModel = 'openai/gpt-oss-120b',
+  currentModel = DEFAULT_MODEL_ID,
   onApplyPreset,
   onRunSimulation,
   onPauseSimulation,

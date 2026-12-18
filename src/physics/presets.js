@@ -1,4 +1,5 @@
 import { vScale, SOFTENING_SQ } from './vectorMath.js';
+import { G_ASTRONOMICAL } from './units.js';
 
 /**
  * Shift positions and velocities into the barycentric (center-of-mass) frame
@@ -268,9 +269,40 @@ export function presetLagrangeTriangle() {
   };
 }
 
+export function presetSunEarthJupiter() {
+  const mSun = 1.0;
+  const mEarth = 3.003489e-6;
+  const mJupiter = 1.0 / 1047.348644;
+  const masses = [mSun, mEarth, mJupiter];
+  const rEarth = 1.0;
+  const rJup = 5.203;
+  const vEarth = Math.sqrt(G_ASTRONOMICAL * (mSun + mEarth) / rEarth);
+  const vJup = Math.sqrt(G_ASTRONOMICAL * (mSun + mJupiter) / rJup);
+  const state = toBarycentricFrame(
+    [[0, 0, 0], [rEarth, 0, 0], [0, rJup, 0]],
+    [[0, 0, 0], [0, vEarth, 0], [-vJup, 0, 0]],
+    masses
+  );
+  return {
+    name: 'SUN–EARTH–JUPITER (AU/yr)',
+    description: 'Real-units (M☉, AU, Julian yr, G = 4π²) idealized circular Sun–Earth–Jupiter system.',
+    frame: 'Barycentric (COM = 0, P = 0)',
+    units: 'AU, M_sun, Julian yr (G = 4π²)',
+    unitSystem: 'astronomical',
+    G: G_ASTRONOMICAL,
+    softeningSq: 0,
+    dtDefault: 0.002,
+    bodyLabels: ['Sun', 'Earth', 'Jupiter'],
+    masses,
+    radii: [0.28, 0.13, 0.20],
+    state,
+  };
+}
+
 export const PRESETS = {
   solarSystem: presetSolarSystem,
   solarSystemJPL: presetSolarSystemJPL,
+  sunEarthJupiter: presetSunEarthJupiter,
   figureEight: presetFigureEight,
   lagrangeTriangle: presetLagrangeTriangle,
   hierarchical: presetHierarchicalTriple,

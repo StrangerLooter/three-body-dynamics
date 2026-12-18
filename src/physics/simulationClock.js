@@ -19,6 +19,10 @@ export function advanceSimulationFrame(
     sysB = null,
     maxSubsteps = DEFAULT_MAX_SUBSTEPS,
     onSubstep = null,
+    collisionRadius = null,
+    escapeRadius = null,
+    onCollisionEvent = null,
+    onEscapeEvent = null,
   } = {}
 ) {
   if (!sim || !sim.running) {
@@ -114,8 +118,36 @@ export function advanceSimulationFrame(
     }
 
     for (let i = 0; i < sim.state.vel.length; i++) {
-      const spd = vLen(sim.state.vel[i]);
+      const p = sim.state.pos[i];
+      const v = sim.state.vel[i];
+      if (!p.every(Number.isFinite) || !v.every(Number.isFinite)) {
+        sim.running = false;
+        sim.numericalWarning = `NON-FINITE STATE DETECTED on Body ${i + 1} at t=${sim.simTime.toFixed(3)} — paused.`;
+        adaptiveFailure = true;
+        break;
+      }
+      const spd = vLen(v);
       if (spd > maxSubstepSpeed) maxSubstepSpeed = spd;
+      if (escapeRadius != null && vLen(p) > escapeRadius) {
+        onEscapeEvent?.(i, sim.simTime);
+      }
+    }
+
+    if (adaptiveFailure) break;
+
+    if (collisionRadius != null && sim.state.pos.length >= 2) {
+      for (let i = 0; i < sim.state.pos.length; i++) {
+        for (let j = i + 1; j < sim.state.pos.length; j++) {
+          const pi = sim.state.pos[i];
+          const pj = sim.state.pos[j];
+          const dx = pj[0] - pi[0];
+          const dy = pj[1] - pi[1];
+          const dz = pj[2] - pi[2];
+          if (Math.sqrt(dx * dx + dy * dy + dz * dz) < collisionRadius) {
+            onCollisionEvent?.([i, j], sim.simTime);
+          }
+        }
+      }
     }
 
     onSubstep?.();

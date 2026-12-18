@@ -5,6 +5,7 @@ import {
   SOFTENING_SQ,
   computeEnergy,
   computePhaseSpaceSeparation,
+  flipVelocities,
   vAdd,
   integrateStep,
   advanceSimulationFrame,
@@ -14,6 +15,7 @@ import {
   BODY_NAMES,
   CAMERA_MODES,
   TRAIL_LENGTH,
+  DEFAULT_MODEL_ID,
   makeEmptyHistory,
 } from './constants/index.js';
 import {
@@ -89,6 +91,8 @@ function makeInitialSimState(presetKey = 'solarSystem') {
     tolerance: 1e-6,
     selected: 0,
     chaosOn: false,
+    ftleTrailsOn: false,
+    timeReversed: false,
     epsilon: 1e-6,
     perturbTarget: 'all',
     perturbType: 'position',
@@ -158,6 +162,8 @@ export default function App() {
     analysisOpen: false,
     analysisTab: 'energy',
     chaosOn: false,
+    ftleTrailsOn: false,
+    timeReversed: false,
     epsilon: 1e-6,
     perturbTarget: 'all',
     perturbType: 'position',
@@ -165,6 +171,7 @@ export default function App() {
     chaosSep: 0,
     chaosMaxSep: 0,
     chaosLyap: null,
+    jacobi: null,
     fieldMode: 'off',
     demoMode: false,
     webglError: false,
@@ -234,7 +241,7 @@ export default function App() {
   const narrateRunningRef = useRef(false);
   const abortControllerRef = useRef(null);
   const [groqKey, setGroqKey] = useState(getStoredApiKey());
-  const [selectedModel, setSelectedModel] = useState('openai/gpt-oss-120b');
+  const [selectedModel, setSelectedModel] = useState(DEFAULT_MODEL_ID);
 
   const handleKeySaved = (k) => {
     setGroqKey(k);
@@ -497,6 +504,17 @@ export default function App() {
   const setChaosField = (key, value) => {
     simRef.current[key] = value;
     setUi((p) => ({ ...p, [key]: value }));
+  };
+
+  const flipSimulationVelocities = () => {
+    audio.playUiBeep(540, 0.05);
+    const s = simRef.current;
+    s.state = flipVelocities(s.state);
+    if (s.chaosOn && sysBRef.current) {
+      sysBRef.current.state = flipVelocities(sysBRef.current.state);
+    }
+    s.timeReversed = !s.timeReversed;
+    setUi((p) => ({ ...p, timeReversed: s.timeReversed }));
   };
 
   const enableChaosLab = () => {
@@ -1016,10 +1034,13 @@ export default function App() {
         chaosSep={ui.chaosSep}
         chaosMaxSep={ui.chaosMaxSep}
         chaosLyap={ui.chaosLyap}
+        ftleTrailsOn={ui.ftleTrailsOn}
+        timeReversed={ui.timeReversed}
         masses={ui.masses}
         onTogglePlay={togglePlay}
         onReset={resetSim}
         onStepOnce={stepOnce}
+        onFlipVelocities={flipSimulationVelocities}
         onSetSpeed={setSpeed}
         onSetIntegrator={setIntegrator}
         onToggleAdaptive={() => toggleFlag('adaptiveOn')}
@@ -1051,6 +1072,7 @@ export default function App() {
         selected={ui.selected}
         masses={ui.masses}
         bodyData={ui.bodyData}
+        jacobi={ui.jacobi}
         editMode={ui.editMode}
         editVals={editVals}
         onSelectBody={(idx) => {

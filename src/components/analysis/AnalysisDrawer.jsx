@@ -5,6 +5,7 @@ import { MultiLineChart } from './MultiLineChart.jsx';
 export const ANALYSIS_TABS = [
   { key: 'energy', label: 'ENERGY' },
   { key: 'phasespace', label: 'PHASE SPACE (x vs vx)' },
+  { key: 'poincare', label: 'POINCARÉ (y=0)' },
   { key: 'momentum', label: 'MOMENTUM' },
   { key: 'angular', label: 'ANGULAR MOMENTUM' },
   { key: 'distances', label: 'DISTANCES' },
@@ -28,6 +29,7 @@ export function AnalysisDrawer({
   let note = '';
   let tArr = H.t || [];
   let isPhaseSpace = false;
+  let isScatter = false;
 
   if (tab === 'energy') {
     series = [
@@ -44,6 +46,13 @@ export function AnalysisDrawer({
       { name: `${BODY_NAMES[2]} (x vs vx)`, color: BODY_HEX[2], xValues: H.phase2X || [], yValues: H.phase2Vx || [] },
     ];
     note = 'Phase Space (x, vₓ) projection: closed loops suggest near-periodicity; complex curves do not alone prove chaos';
+  } else if (tab === 'poincare') {
+    isPhaseSpace = true;
+    isScatter = true;
+    series = [
+      { name: 'y=0 (vy > 0) Crossings', color: '#22d3ee', xValues: H.poincareX || [], yValues: H.poincareVx || [] },
+    ];
+    note = 'Poincaré surface of section (x, vₓ) sampled at interpolated y = 0 crossings (v_y > 0) for selected body';
   } else if (tab === 'momentum') {
     series = [{ name: '|P|', color: BODY_HEX[0], values: H.momMag || [] }];
     note = 'P = Σ mᵢvᵢ — conserved for an isolated system';
@@ -156,7 +165,7 @@ export function AnalysisDrawer({
               : 'Run the simulation to record telemetry data.'}
           </div>
         ) : (
-          <MultiLineChart series={series} tArr={tArr} isPhaseSpace={isPhaseSpace} />
+          <MultiLineChart series={series} tArr={tArr} isPhaseSpace={isPhaseSpace} isScatter={isScatter} />
         )}
       </div>
 

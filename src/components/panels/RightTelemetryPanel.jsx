@@ -17,6 +17,7 @@ export function RightTelemetryPanel({
   selected,
   masses,
   bodyData,
+  jacobi,
   editMode,
   editVals,
   onSelectBody,
@@ -48,6 +49,13 @@ export function RightTelemetryPanel({
           <Telemetry label="|L| ANGULAR" value={fmt(angMomentumMag)} />
           <Telemetry label="MIN SEP" value={fmt(minDist, 3)} />
           <Telemetry label="MAX SEP" value={fmt(maxDist, 3)} />
+          {jacobi && jacobi.cj != null && (
+            <Telemetry
+              label={jacobi.isValidCR3BP ? 'JACOBI C_J' : 'JACOBI C_J (EST.)'}
+              value={fmt(jacobi.cj, 4)}
+              color={jacobi.isValidCR3BP ? 'text-emerald-300' : 'text-amber-300'}
+            />
+          )}
         </Section>
 
         {/* PAIRWISE DISTANCES */}
