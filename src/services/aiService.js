@@ -48,24 +48,24 @@ export function stripThinkTags(text) {
     .trim();
 }
 
-// In-memory LRU Semantic Answer Cache
-const SEMANTIC_CACHE = new Map();
+// In-memory LRU Exact-Query Answer Cache (keyed by normalized query + mode)
+const EXACT_QUERY_CACHE = new Map();
 const MAX_CACHE_SIZE = 40;
 
 export function getCachedAnswer(query, mode = 'normal') {
   if (!query || typeof query !== 'string') return null;
   const key = `${mode}:${query.toLowerCase().trim()}`;
-  return SEMANTIC_CACHE.get(key) || null;
+  return EXACT_QUERY_CACHE.get(key) || null;
 }
 
 export function setCachedAnswer(query, mode, answer) {
   if (!query || !answer || typeof query !== 'string') return;
   const key = `${mode}:${query.toLowerCase().trim()}`;
-  if (SEMANTIC_CACHE.size >= MAX_CACHE_SIZE) {
-    const firstKey = SEMANTIC_CACHE.keys().next().value;
-    SEMANTIC_CACHE.delete(firstKey);
+  if (EXACT_QUERY_CACHE.size >= MAX_CACHE_SIZE) {
+    const firstKey = EXACT_QUERY_CACHE.keys().next().value;
+    EXACT_QUERY_CACHE.delete(firstKey);
   }
-  SEMANTIC_CACHE.set(key, answer);
+  EXACT_QUERY_CACHE.set(key, answer);
 }
 
 /**
@@ -129,7 +129,7 @@ const FORMAT_RULES =
   '5. Do NOT output <think> tags or chain-of-thought.';
 
 export const GROQ_IDENTITY_LINE =
-  'INFRASTRUCTURE & HOSTING: You are powered directly by Groq AI and running on the ultra-fast Groq LPU inference cloud. You ARE actively connected to Groq and streaming responses live. If asked whether Groq is connected, confirm affirmatively: "Yes, Groq AI is fully connected and active in real-time."';
+  'INFRASTRUCTURE: Requests are sent from the user browser directly to the Groq API using their configured BYOK key. Do not invent live server health checks if not provided.';
 
 export const SYSTEM_PROMPTS = {
   normal:
@@ -191,6 +191,37 @@ export const SYSTEM_PROMPTS = {
     `Format your response as a brief, publication-ready scientific brief with Markdown tables for kinematics and telemetry. ` +
     `${FORMAT_RULES} ${GROQ_IDENTITY_LINE} ${TEAM_LINE}`,
 };
+
+function parseRetryAfterMs(headers) {
+  const val = headers?.get?.('retry-after');
+  if (!val) return null;
+  const sec = Number(val);
+  if (Number.isFinite(sec) && sec >= 0) return Math.min(sec * 1000, 10000);
+  const dateMs = Date.parse(val);
+  if (Number.isFinite(dateMs)) return Math.max(0, Math.min(dateMs - Date.now(), 10000));
+  return null;
+}
+
+function sleepWithAbort(ms, signal) {
+  if (signal?.aborted) {
+    const err = new Error('Request cancelled');
+    err.name = 'AbortError';
+    return Promise.reject(err);
+  }
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal?.removeEventListener?.('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      const err = new Error('Request cancelled');
+      err.name = 'AbortError';
+      reject(err);
+    };
+    signal?.addEventListener?.('abort', onAbort, { once: true });
+  });
+}
 
 export async function callGroqChat({
   apiKey,
@@ -282,12 +313,30 @@ export async function callGroqChat({
         signal: signal || undefined,
       });
 
-    let res = await executeFetch();
-
-    // Rate-limit retry with backoff (HTTP 429 / 503)
-    if ((res.status === 429 || res.status === 503) && !signal?.aborted) {
-      await new Promise((r) => setTimeout(r, 750));
+    let res;
+    try {
       res = await executeFetch();
+    } catch (netErr) {
+      if (netErr?.name === 'AbortError' || signal?.aborted) throw netErr;
+      throw new Error(`Network error reaching Groq API: ${netErr?.message || 'Connection failed'}`);
+    }
+
+    // Bounded exponential backoff with jitter & Retry-After support on HTTP 429 / 503
+    for (let attempt = 0; (res.status === 429 || res.status === 503) && attempt < 2; attempt++) {
+      if (signal?.aborted) {
+        const abortErr = new Error('Request cancelled');
+        abortErr.name = 'AbortError';
+        throw abortErr;
+      }
+      const retryAfter = parseRetryAfterMs(res.headers);
+      const backoff = retryAfter ?? Math.min(4000, 500 * Math.pow(2, attempt)) + Math.random() * 200;
+      await sleepWithAbort(backoff, signal);
+      try {
+        res = await executeFetch();
+      } catch (netErr) {
+        if (netErr?.name === 'AbortError' || signal?.aborted) throw netErr;
+        throw new Error(`Network error reaching Groq API: ${netErr?.message || 'Connection failed'}`);
+      }
     }
 
     if (res.ok) {
@@ -304,21 +353,24 @@ export async function callGroqChat({
     // If 404 (model does not exist or access denied), try the next candidate model
     const errText = await res.text();
     if (res.status === 404) {
-      lastError = `Groq API Error (404): ${errText.slice(0, 160)}`;
+      lastError = `Model "${candidateModel}" unavailable (404).`;
       continue;
     }
 
-    // Other error (401 auth, invalid key, etc.) -> format and throw
-    let userMsg = `Groq API Error (${res.status})`;
+    // Distinguish authentication, rate-limit, and general API errors
+    let detail = errText.slice(0, 180);
     try {
       const parsed = JSON.parse(errText);
-      if (parsed.error?.message) {
-        userMsg += `: ${parsed.error.message}`;
-      }
-    } catch (e) {
-      userMsg += `: ${errText.slice(0, 180)}`;
+      if (parsed.error?.message) detail = parsed.error.message;
+    } catch (e) {}
+
+    if (res.status === 401 || res.status === 403) {
+      throw new Error(`Authentication failed (${res.status}): Check your Groq API key in Settings. (${detail})`);
     }
-    throw new Error(userMsg);
+    if (res.status === 429) {
+      throw new Error(`Rate limit exceeded (429): Please wait a moment before retrying. (${detail})`);
+    }
+    throw new Error(`Groq API Error (${res.status}): ${detail}`);
   }
 
   throw new Error(lastError || 'Groq API request failed.');
@@ -636,7 +688,7 @@ export function parseNaturalLanguageCommand(text, actions = {}) {
  * Provides instant, clear, mathematically rigorous answers with KaTeX and Markdown tables
  * when the user asks about Figure-8 stability, parameters, or other stable three-body solutions.
  */
-export function getLocalPhysicsAnswer(text) {
+export function getLocalPhysicsAnswer(text, apiKeyPresent = false) {
   if (!text || typeof text !== 'string') return null;
   const lower = text.toLowerCase();
 
@@ -645,12 +697,18 @@ export function getLocalPhysicsAnswer(text) {
     (lower.includes('connect') || lower.includes('online') || lower.includes('working') || lower.includes('status') || lower.includes('active') || lower.includes('is') || lower.includes('right') || lower.includes('there'));
 
   if (isGroqQuery) {
+    if (!apiKeyPresent) {
+      return (
+        `**Groq AI is not configured yet.**\n\n` +
+        `No Groq API key was found in this browser's \`localStorage\`. Simulation controls (\`run\`, \`pause\`, \`set triangle\`) and local physics references work offline, while live LLM queries require your own free Groq API key.\n\n` +
+        `Click the **⚙ Settings** icon in the Copilot header to enter your key.`
+      );
+    }
     return (
-      `**Yes! Groq AI is fully connected and active.**\n\n` +
-      `• **Inference Cloud**: Connected to Groq LPU high-speed inference engine.\n` +
-      `• **Status**: Active and processing live 3D telemetry and kinematics.\n` +
-      `• **Capabilities**: Real-time gravitational dynamics reasoning, stability diagnostics, and direct background simulation control.\n\n` +
-      `You can ask any physics question, request initial conditions, or control the simulation directly by saying **"set triangle and run"** or **"run"**.`
+      `**A Groq API key is configured locally in your browser.**\n\n` +
+      `• **Mode**: Client-side BYOK (requests go directly from your browser to \`api.groq.com\`).\n` +
+      `• **Note**: Live connectivity is verified when you send an AI physics question.\n\n` +
+      `You can ask any physics question or control the simulation by saying **"set triangle and run"** or **"run"**.`
     );
   }
 
@@ -677,12 +735,12 @@ export function getLocalPhysicsAnswer(text) {
       `• **Linear Stability (Simó 2002)**: Carles Simó proved that all Floquet multipliers of the linearized Poincaré map lie strictly on the unit circle ($|\\lambda_i| = 1$), meaning infinitesimal perturbations do not diverge exponentially.\n` +
       `• **Zero Angular Momentum ($L = 0$) & Symmetry**: The three equal masses follow each other around a single geometric loop with exact time-reversal and topological braid symmetry.\n` +
       `• **Phase-Space KAM Islands**: The trajectory is enclosed by nested Kolmogorov-Arnold-Moser (KAM) tori in reduced phase space. Small perturbations remain bounded indefinitely, although large perturbations can cause chaotic ejection.\n\n` +
-      `### Exact Numerical Parameters ($G = 1.0$, Equal Masses $m_i = 1.0$)\n\n` +
+      `### Exact Numerical Parameters ($G = 1.0$, Equal Masses $m_i = 1.0$, Planar $z=0$)\n\n` +
       `| Body | Mass ($m$) | Position $(x, y, z)$ | Velocity $(v_x, v_y, v_z)$ |\n` +
       `| :--- | :--- | :------------------- | :-------------------------- |\n` +
-      `| **Body 1 (Sun)** | $1.000$ | $(0.00000, 0.00000, 0.000)$ | $(-0.93241, -0.86473, 0.000)$ |\n` +
-      `| **Body 2 (Earth)** | $1.000$ | $(0.97000, -0.24309, 0.000)$ | $(0.46620, 0.43237, 0.000)$ |\n` +
-      `| **Body 3 (Mars)** | $1.000$ | $(-0.97000, 0.24309, 0.000)$ | $(0.46620, 0.43237, 0.000)$ |\n\n` +
+      `| **Body 1** | $1.000$ | $(0.00000, 0.00000, 0.000)$ | $(-0.93241, -0.86473, 0.000)$ |\n` +
+      `| **Body 2** | $1.000$ | $(0.97000, -0.24309, 0.000)$ | $(0.46620, 0.43237, 0.000)$ |\n` +
+      `| **Body 3** | $1.000$ | $(-0.97000, 0.24309, 0.000)$ | $(0.46620, 0.43237, 0.000)$ |\n\n` +
       `*Orbital period:* $T \\approx 6.3259$. Net momentum $\\sum m_i \\mathbf{v}_i = \\mathbf{0}$.\n\n` +
       `Say **set them** to apply these parameters to the simulator, and **run** to begin!`
     );
@@ -690,13 +748,13 @@ export function getLocalPhysicsAnswer(text) {
 
   if (isTriangleQuery) {
     return (
-      `### Stable Three-Body Orbit Configurations\n\n` +
-      `Yes! Besides the Figure-8 choreography, several famous stable and periodic three-body solutions exist:\n\n` +
+      `### Periodic & Stable Three-Body Orbit Configurations\n\n` +
+      `Besides the Figure-8 choreography, several famous three-body solutions exist:\n\n` +
       `#### 1. Lagrange's Equilateral Triangle Solution (1772)\n` +
-      `Three equal masses are placed at the vertices of an equilateral triangle rotating uniformly around their barycenter.\n\n` +
-      `• **Stability Criterion (Gascheau Condition)**: In a rotating frame, the triangular Lagrange configuration is linearly stable when:\n` +
+      `Three masses at the vertices of an equilateral triangle rotating uniformly around their barycenter form an **exact rotating central-configuration solution**.\n\n` +
+      `• **Linear Stability Criterion (Gascheau Condition)**: In a rotating frame, the triangular configuration is linearly stable only when:\n` +
       `$$\\frac{m_1 m_2 + m_2 m_3 + m_3 m_1}{(m_1 + m_2 + m_3)^2} < \\frac{1}{27} \\approx 0.037037$$\n` +
-      `For equal masses ($m_1=m_2=m_3=1$), balancing mutual gravitational attraction with centripetal acceleration ($v = \\sqrt{Gm/L}$) yields an exact, perpetual periodic orbit!\n\n` +
+      `For equal masses ($m_1=m_2=m_3=1$), balancing gravity with centripetal acceleration ($v = \\sqrt{1/\\sqrt{3}} \\approx 0.75984$) gives an **exact periodic rotating orbit**, though its Gascheau ratio is $1/3 > 1/27$ so it is **not linearly stable** against perturbations (unlike Trojan asteroid systems).\n\n` +
       `### Initial Conditions for Equilateral Triangle ($R = 1.0, G = 1, m_i = 1$)\n\n` +
       `| Body | Mass ($m$) | Position $(x, y, z)$ | Velocity $(v_x, v_y, v_z)$ |\n` +
       `| :--- | :--- | :------------------- | :-------------------------- |\n` +

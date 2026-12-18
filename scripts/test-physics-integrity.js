@@ -6,13 +6,22 @@ import {
   vDot,
   vCross,
   vLen,
+  SOFTENING_LENGTH,
+  SOFTENING_SQ,
   computeAccelerations,
   computePotentialAt,
   computePotentialAtCoords,
   computeEnergy,
+  computeMomentum,
   computeAngularMomentum,
   integrateStep,
+  stepDoubling,
+  computeNextAdaptiveDt,
   computeLagrangePoints,
+  computeCR3BPResidual,
+  isTriangularStable,
+  computePhaseSpaceSeparation,
+  renormalizeTwinState,
   PRESETS,
 } from '../src/physics/index.js';
 
@@ -136,6 +145,146 @@ test('Lagrange Points Solver (L1 to L5 exist and are non-null)', () => {
     assert(lPoints[i] && Array.isArray(lPoints[i].pos), `Lagrange point ${i + 1} position must be valid array`);
     assert(lPoints[i].pos.every(Number.isFinite), `Lagrange point ${i + 1} must have finite coordinates`);
   }
+  const mu = 1 / (10 + 1);
+  for (let i = 0; i < 3; i++) {
+    const residual = Math.abs(computeCR3BPResidual(lPoints[i].xNorm, mu));
+    assert(residual < 1e-10, `L${i + 1} CR3BP residual too large: ${residual}`);
+  }
+});
+
+test('Lagrange Stability Classification Follows Gascheau Criterion', () => {
+  // Equal masses -> Gascheau ratio 1/3 > 1/27 -> NOT linearly stable
+  assert.strictEqual(isTriangularStable(1, 1, 1), false, 'Equal 3-body masses must not be linearly stable');
+  const eqPoints = computeLagrangePoints([[-1, 0, 0], [1, 0, 0], [0, 2, 0]], [1, 1, 0.001]);
+  assert(!eqPoints[3].stability.includes('Linearly Stable'), 'Equal primary pair L4 must not be labeled Linearly Stable');
+
+  // Sun-Jupiter mass ratio (~1000:1) -> mu*(1-mu) < 1/27 -> Linearly Stable
+  assert.strictEqual(isTriangularStable(1000, 1, 0), true, 'Restricted Trojan mass ratio must be linearly stable');
+  const trojanPoints = computeLagrangePoints([[0, 0, 0], [1, 0, 0]], [1000, 1]);
+  assert(trojanPoints[3].stability.includes('Linearly Stable'), 'Trojan L4 should be labeled Linearly Stable');
+});
+
+test('Pair-Force Symmetry & Net Internal Force Zero', () => {
+  const positions = [[0.2, -0.4, 0.1], [-1.1, 0.7, -0.3], [0.5, 1.2, 0.4]];
+  const masses = [2.3, 0.9, 1.7];
+  const acc = computeAccelerations(positions, masses, 1.0);
+  let netForce = [0, 0, 0];
+  for (let i = 0; i < 3; i++) {
+    netForce = vAdd(netForce, vScale(acc[i], masses[i]));
+  }
+  assert(vLen(netForce) < 1e-13, `Net internal force must be zero, got ${vLen(netForce)}`);
+});
+
+test('Softening Consistency & Potential-Gradient Finite-Difference Check', () => {
+  assert.strictEqual(SOFTENING_SQ, SOFTENING_LENGTH * SOFTENING_LENGTH);
+  const positions = [[0, 0, 0], [1.2, 0.3, -0.2]];
+  const masses = [2.0, 1.5];
+  const point = [0.4, -0.5, 0.3];
+  const h = 1e-6;
+
+  // Compute numerical -grad(U) at point
+  const grad = [0, 0, 0];
+  for (let axis = 0; axis < 3; axis++) {
+    const pPlus = [...point];
+    const pMinus = [...point];
+    pPlus[axis] += h;
+    pMinus[axis] -= h;
+    const uPlus = computePotentialAt(pPlus, positions, masses, 1.0, SOFTENING_SQ);
+    const uMinus = computePotentialAt(pMinus, positions, masses, 1.0, SOFTENING_SQ);
+    grad[axis] = -(uPlus - uMinus) / (2 * h);
+  }
+
+  // Test particle acceleration at point matches -grad(U)
+  const accAll = computeAccelerations([...positions, point], [...masses, 1.0], 1.0, SOFTENING_SQ);
+  const diff = vLen(vSub(accAll[2], grad));
+  assert(diff < 1e-8, `Acceleration disagrees with -grad(U): diff=${diff}`);
+});
+
+test('Linear Momentum Conservation in RK4', () => {
+  const f8 = PRESETS.figureEight();
+  let state = JSON.parse(JSON.stringify(f8.state));
+  const masses = [...f8.masses];
+  const p0 = computeMomentum(state, masses);
+  for (let i = 0; i < 200; i++) {
+    state = integrateStep(state, masses, 1, 0.005, 'rk4');
+  }
+  const p1 = computeMomentum(state, masses);
+  assert(vLen(vSub(p1, p0)) < 1e-12, `Linear momentum drifted: ${vLen(vSub(p1, p0))}`);
+});
+
+test('RK4 (4th-order) and Euler (1st-order) Convergence Rates', () => {
+  const tri = PRESETS.lagrangeTriangle();
+  const masses = [...tri.masses];
+  const T = 0.4;
+
+  // Reference solution with very fine RK4
+  let ref = JSON.parse(JSON.stringify(tri.state));
+  for (let i = 0; i < 4000; i++) {
+    ref = integrateStep(ref, masses, 1, T / 4000, 'rk4');
+  }
+
+  const runMethod = (method, steps) => {
+    let s = JSON.parse(JSON.stringify(tri.state));
+    const dt = T / steps;
+    for (let i = 0; i < steps; i++) s = integrateStep(s, masses, 1, dt, method);
+    return Math.sqrt(s.pos.reduce((acc, p, idx) => acc + vDot(vSub(p, ref.pos[idx]), vSub(p, ref.pos[idx])), 0));
+  };
+
+  const errRK4_1 = runMethod('rk4', 20);
+  const errRK4_2 = runMethod('rk4', 40);
+  const ratioRK4 = errRK4_1 / errRK4_2;
+  assert(ratioRK4 > 14 && ratioRK4 < 18, `RK4 convergence ratio expected ~16, got ${ratioRK4}`);
+
+  const errEuler_1 = runMethod('euler', 200);
+  const errEuler_2 = runMethod('euler', 400);
+  const ratioEuler = errEuler_1 / errEuler_2;
+  assert(ratioEuler > 1.8 && ratioEuler < 2.2, `Euler convergence ratio expected ~2, got ${ratioEuler}`);
+});
+
+test('Velocity Verlet Time Reversibility', () => {
+  const f8 = PRESETS.figureEight();
+  let state = JSON.parse(JSON.stringify(f8.state));
+  const masses = [...f8.masses];
+  const dt = 0.005;
+  for (let i = 0; i < 100; i++) state = integrateStep(state, masses, 1, dt, 'verlet');
+  for (let i = 0; i < 100; i++) state = integrateStep(state, masses, 1, -dt, 'verlet');
+  const posErr = Math.sqrt(state.pos.reduce((acc, p, i) => acc + vDot(vSub(p, f8.state.pos[i]), vSub(p, f8.state.pos[i])), 0));
+  assert(posErr < 1e-11, `Velocity Verlet reversibility error too high: ${posErr}`);
+});
+
+test('Figure-8 Planarity & One-Period Recurrence', () => {
+  const f8 = PRESETS.figureEight();
+  let state = JSON.parse(JSON.stringify(f8.state));
+  const masses = [...f8.masses];
+  const T = 6.32591398;
+  const steps = 2000;
+  const dt = T / steps;
+
+  for (let i = 0; i < steps; i++) {
+    state = integrateStep(state, masses, 1, dt, 'rk4', f8.softeningSq);
+    for (let b = 0; b < 3; b++) {
+      assert(Math.abs(state.pos[b][2]) < 1e-12, 'Figure-8 z position must stay zero');
+      assert(Math.abs(state.vel[b][2]) < 1e-12, 'Figure-8 z velocity must stay zero');
+    }
+  }
+
+  const returnErr = Math.sqrt(
+    state.pos.reduce((acc, p, i) => acc + vDot(vSub(p, f8.state.pos[i]), vSub(p, f8.state.pos[i])), 0)
+  );
+  assert(returnErr < 1e-4, `Figure-8 one-period recurrence error too high: ${returnErr}`);
+});
+
+test('Chaos Twin Phase-Space Separation & Benettin Renormalization', () => {
+  const f8 = PRESETS.figureEight();
+  const stateA = JSON.parse(JSON.stringify(f8.state));
+  const stateB = JSON.parse(JSON.stringify(f8.state));
+  stateB.pos[0][0] += 1e-4;
+  const sepBefore = computePhaseSpaceSeparation(stateA, stateB);
+  assert(Math.abs(sepBefore - 1e-4) < 1e-12);
+  const renorm = renormalizeTwinState(stateA, stateB, 1e-6);
+  const sepAfter = computePhaseSpaceSeparation(stateA, renorm.stateB);
+  assert(Math.abs(sepAfter - 1e-6) < 1e-12, `Renormalized separation expected 1e-6, got ${sepAfter}`);
+  assert(renorm.logFactor > 0, 'Log factor should be positive when contracting larger separation');
 });
 
 // ─────────────────────────────────────────────────────────────
@@ -153,6 +302,28 @@ test('All Orbital Presets Have Valid Initial Conditions', () => {
     assert(p.state && p.state.vel.length === 3, `Preset ${key} must have 3 velocities`);
     assert(p.masses.every((m) => typeof m === 'number' && m > 0), `Preset ${key} masses must be positive numbers`);
   }
+});
+
+test('Adaptive RK4 Step-Doubling Error Norm & Bounded Step Controller', () => {
+  const f8 = PRESETS.figureEight();
+  const resLoose = stepDoubling(f8.state, f8.masses, 1, 0.05, {
+    softeningSq: f8.softeningSq,
+    atol: 1e-4,
+    rtol: 1e-4,
+  });
+  const resTight = stepDoubling(f8.state, f8.masses, 1, 0.05, {
+    softeningSq: f8.softeningSq,
+    atol: 1e-8,
+    rtol: 1e-8,
+  });
+  assert(resTight.err > resLoose.err, 'Tighter tolerance must produce larger normalized error');
+  assert(resTight.rawErr > 0, 'Raw phase-space error must be positive');
+
+  const nextSmall = computeNextAdaptiveDt(0.05, 100.0, 0.0005, 0.02);
+  const nextLarge = computeNextAdaptiveDt(0.01, 1e-10, 0.0005, 0.02);
+  assert(nextSmall >= 0.0005 && nextSmall <= 0.02, 'Next dt must stay within [dtMin, dtMax]');
+  assert(nextLarge >= 0.0005 && nextLarge <= 0.02, 'Next dt must stay within [dtMin, dtMax]');
+  assert(nextSmall < 0.05 && nextLarge > 0.01, 'Controller must shrink on large error and grow on small error');
 });
 
 console.log(`\n🎉 All ${passedTests} Physics & Math Integrity Tests Passed Successfully!\n`);

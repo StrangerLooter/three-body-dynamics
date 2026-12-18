@@ -77,7 +77,8 @@ export class CelestialRenderer {
             fallbackGeo.dispose();
             fallbackMat.dispose();
 
-            const model = gltf.scene;
+            // Clone cached GLTF scene graph so shared cache geometries/textures remain intact across remounts
+            const model = gltf.scene.clone(true);
 
             // Compute exact bounding dimensions
             const box = new THREE.Box3().setFromObject(model);
@@ -104,17 +105,18 @@ export class CelestialRenderer {
             group.add(pivot);
             this.modelPivots[i] = pivot;
 
-            // Traverse and preserve pure photorealistic textures and cloud layers
+            // Traverse and clone materials per renderer instance while sharing cached geometries/textures
             model.traverse((child) => {
               if (child.isMesh) {
                 child.castShadow = true;
                 child.receiveShadow = true;
-                child.userData = { bodyIndex: i };
+                child.userData = { bodyIndex: i, isSharedGLTFGeometry: true };
 
                 if (child.material) {
                   const mats = Array.isArray(child.material)
-                    ? child.material
-                    : [child.material];
+                    ? child.material.map((m) => (m ? m.clone() : m))
+                    : [child.material.clone()];
+                  child.material = Array.isArray(child.material) ? mats : mats[0];
 
                   mats.forEach((mat) => {
                     if (!mat) return;
@@ -207,15 +209,18 @@ export class CelestialRenderer {
     this.bodyGroups.forEach((g) => {
       this.scene.remove(g);
       g.traverse((child) => {
-        if (child.geometry) child.geometry.dispose();
+        if (child.geometry && !child.userData?.isSharedGLTFGeometry) {
+          child.geometry.dispose();
+        }
         if (child.material) {
-          if (Array.isArray(child.material)) {
-            child.material.forEach((m) => m.dispose());
-          } else {
-            child.material.dispose();
-          }
+          const mats = Array.isArray(child.material) ? child.material : [child.material];
+          mats.forEach((m) => m?.dispose?.());
         }
       });
     });
+    this.bodyGroups = [];
+    this.bodyMeshes = [];
+    this.modelPivots = [null, null, null];
+    this.selectionRings = [];
   }
 }

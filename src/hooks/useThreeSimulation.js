@@ -1,8 +1,10 @@
 import { useRef, useEffect } from 'react';
 import * as THREE from 'three';
 import {
+  SOFTENING_SQ,
   integrateStep,
   stepDoubling,
+  computeNextAdaptiveDt,
   computeEnergy,
   computeMomentum,
   computeAngularMomentum,
@@ -172,7 +174,8 @@ export function useThreeSimulation({
       return;
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const dprCap = window.innerWidth < 768 ? 1.5 : 2;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
     renderer.setSize(mount.clientWidth, mount.clientHeight);
     renderer.setClearColor(0x02040a, 1);
     mount.appendChild(renderer.domElement);
@@ -281,7 +284,11 @@ export function useThreeSimulation({
     trailBuffersRef.current = [];
     arrowsRef.current = [];
 
+    // Precompute base trail colors once per renderer lifecycle
+    const baseTrailColors = BODY_HEX.map((hex) => new THREE.Color(hex));
+
     for (let i = 0; i < 3; i++) {
+      const trailRing = new Float32Array(TRAIL_LENGTH * 3);
       const trailPos = new Float32Array(TRAIL_LENGTH * 3);
       const trailCols = new Float32Array(TRAIL_LENGTH * 3);
       const tgeo = new THREE.BufferGeometry();
@@ -298,7 +305,15 @@ export function useThreeSimulation({
       const line = new THREE.Line(tgeo, tmat);
       scene.add(line);
       trailLinesRef.current.push(line);
-      trailBuffersRef.current.push({ pos: trailPos, cols: trailCols, count: 0 });
+      trailBuffersRef.current.push({
+        ring: trailRing,
+        pos: trailPos,
+        cols: trailCols,
+        head: 0,
+        count: 0,
+        lastRenderedCount: 0,
+        dirty: false,
+      });
 
       const arrow = new THREE.ArrowHelper(
         new THREE.Vector3(0, 1, 0),
@@ -432,7 +447,12 @@ export function useThreeSimulation({
     scene.add(fieldParticles);
     fieldParticlesRef.current = fieldParticles;
 
-    sim.initialEnergy = computeEnergy(sim.state, sim.masses, sim.G).total;
+    sim.initialEnergy = computeEnergy(
+      sim.state,
+      sim.masses,
+      sim.G,
+      sim.softeningSq ?? SOFTENING_SQ
+    ).total;
 
     function spawnShockwave(pos, colorHex = 0x6fd3ff) {
       const ringGeo = new THREE.RingGeometry(0.05, 0.08, 32);
@@ -507,29 +527,22 @@ export function useThreeSimulation({
 
         // Avoid adding duplicate samples if the body hasn't moved
         if (buf.count > 0) {
-          const lastIdx = Math.min(buf.count - 1, TRAIL_LENGTH - 1) * 3;
-          const dx = pos[0] - buf.pos[lastIdx];
-          const dy = pos[1] - buf.pos[lastIdx + 1];
-          const dz = pos[2] - buf.pos[lastIdx + 2];
+          const prevIdx = ((buf.head - 1 + TRAIL_LENGTH) % TRAIL_LENGTH) * 3;
+          const dx = pos[0] - buf.ring[prevIdx];
+          const dy = pos[1] - buf.ring[prevIdx + 1];
+          const dz = pos[2] - buf.ring[prevIdx + 2];
           if (dx * dx + dy * dy + dz * dz < 0.000004) {
             continue;
           }
         }
 
-        if (buf.count < TRAIL_LENGTH) {
-          const idx = buf.count * 3;
-          buf.pos[idx] = pos[0];
-          buf.pos[idx + 1] = pos[1];
-          buf.pos[idx + 2] = pos[2];
-          buf.count++;
-        } else {
-          // Native TypedArray memory shift to keep points contiguous and ordered
-          buf.pos.copyWithin(0, 3);
-          const lastIdx = (TRAIL_LENGTH - 1) * 3;
-          buf.pos[lastIdx] = pos[0];
-          buf.pos[lastIdx + 1] = pos[1];
-          buf.pos[lastIdx + 2] = pos[2];
-        }
+        const idx = buf.head * 3;
+        buf.ring[idx] = pos[0];
+        buf.ring[idx + 1] = pos[1];
+        buf.ring[idx + 2] = pos[2];
+        buf.head = (buf.head + 1) % TRAIL_LENGTH;
+        if (buf.count < TRAIL_LENGTH) buf.count++;
+        buf.dirty = true;
       }
     }
 
@@ -644,12 +657,20 @@ export function useThreeSimulation({
 
     let raf = 0;
     let lastFrameT = performance.now();
+    let simAccum = 0;
     let uiAccum = 0;
     let frameAccum = 0;
     let frameCount = 0;
     let totalFrames = 0;
     let fps = 60;
     let chartAccum = 0;
+
+    const onVisibilityChange = () => {
+      if (!document.hidden) {
+        lastFrameT = performance.now();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
 
     const loop = (now) => {
       raf = requestAnimationFrame(loop);
@@ -667,31 +688,52 @@ export function useThreeSimulation({
       const s = simRef.current;
 
       if (s.running) {
-        let remaining = frameDt * s.speed;
+        const softSq = s.softeningSq ?? SOFTENING_SQ;
+        const maxAccum = Math.max(0.25, s.speed * 0.2);
+        simAccum = Math.min(maxAccum, simAccum + frameDt * s.speed);
+        let remaining = simAccum;
         let substeps = 0;
         let maxSubstepSpeed = 0;
+        let adaptiveFailure = false;
 
-        while (remaining > 0 && substeps < 400) {
+        while (remaining > 1e-12 && substeps < 400) {
           substeps++;
 
           if (s.adaptiveOn) {
-            const { result, err } = stepDoubling(s.state, s.masses, s.G, s.dt);
-            if (err > s.tolerance && s.dt > s.dtMin + 1e-9) {
-              s.dt = Math.max(s.dtMin, s.dt * 0.5);
-              continue;
+            const hAttempt = Math.min(s.dt, remaining);
+            const { result, err } = stepDoubling(s.state, s.masses, s.G, hAttempt, {
+              softeningSq: softSq,
+              atol: s.tolerance,
+              rtol: s.tolerance,
+            });
+            if (err > 1.0) {
+              if (hAttempt > s.dtMin + 1e-12) {
+                s.dt = Math.max(s.dtMin, computeNextAdaptiveDt(hAttempt, err, s.dtMin, s.dtMax));
+                s.adaptiveRejections = (s.adaptiveRejections || 0) + 1;
+                continue;
+              } else {
+                // Tolerance cannot be satisfied at dtMin: pause rather than silently accepting
+                s.running = false;
+                s.numericalWarning = 'ADAPTIVE TOLERANCE NOT MET AT DT_MIN — paused.';
+                adaptiveFailure = true;
+                remaining = 0;
+                break;
+              }
             }
-            const usedDt = s.dt;
             s.state = result;
-            s.simTime += usedDt;
-            remaining -= usedDt;
-            if (err < s.tolerance * 0.15) s.dt = Math.min(s.dtMax, s.dt * 1.4);
+            s.simTime += hAttempt;
+            remaining -= hAttempt;
+            if (hAttempt >= s.dt - 1e-12 || err < 0.5) {
+              s.dt = computeNextAdaptiveDt(hAttempt, err, s.dtMin, s.dtMax);
+            }
             if (s.chaosOn && sysBRef.current) {
               sysBRef.current.state = integrateStep(
                 sysBRef.current.state,
                 s.masses,
                 s.G,
-                usedDt,
-                s.integrator
+                hAttempt,
+                'rk4',
+                softSq
               );
             }
             pushTrailSample();
@@ -699,7 +741,7 @@ export function useThreeSimulation({
             const minD = minPairDistance(s.state);
             const closeFactor = minD < 0.08 ? Math.max(0.05, minD / 0.08) : 1;
             const h = Math.min(s.dt * closeFactor, remaining);
-            s.state = integrateStep(s.state, s.masses, s.G, h, s.integrator);
+            s.state = integrateStep(s.state, s.masses, s.G, h, s.integrator, softSq);
             s.simTime += h;
             remaining -= h;
             if (s.chaosOn && sysBRef.current) {
@@ -708,7 +750,8 @@ export function useThreeSimulation({
                 s.masses,
                 s.G,
                 h,
-                s.integrator
+                s.integrator,
+                softSq
               );
             }
             pushTrailSample();
@@ -719,6 +762,12 @@ export function useThreeSimulation({
             if (spd > maxSubstepSpeed) maxSubstepSpeed = spd;
           });
         }
+
+        simAccum = Math.min(maxAccum, Math.max(0, remaining));
+        s.stepBudgetWarning =
+          substeps >= 400 && remaining > 1e-6
+            ? 'STEP BUDGET REACHED — simulation slowed to preserve time accuracy.'
+            : null;
 
         // Close Encounter & Collision Detection with Warning Notifications & Particle Explosions
         const distInfo = computePairDistances(s.state);
@@ -786,13 +835,17 @@ export function useThreeSimulation({
           }
         }
 
-        if (!Number.isFinite(minD) || s.state.pos.some((p) => p.some((c) => !Number.isFinite(c)))) {
-          s.running = false;
-          s.numericalWarning = 'NUMERICAL INSTABILITY DETECTED — reduce dt or switch to RK4.';
-        } else if (minD < 0.05) {
-          s.numericalWarning = 'CLOSE TIDAL ENCOUNTER — timestep softened.';
-        } else {
-          s.numericalWarning = null;
+        if (!adaptiveFailure) {
+          if (!Number.isFinite(minD) || s.state.pos.some((p) => p.some((c) => !Number.isFinite(c)))) {
+            s.running = false;
+            s.numericalWarning = 'NUMERICAL INSTABILITY DETECTED — reduce dt or switch to RK4.';
+          } else if (minD < 0.05) {
+            s.numericalWarning = 'CLOSE TIDAL ENCOUNTER — timestep softened.';
+          } else if (s.stepBudgetWarning) {
+            s.numericalWarning = s.stepBudgetWarning;
+          } else {
+            s.numericalWarning = null;
+          }
         }
       }
 
@@ -931,22 +984,37 @@ export function useThreeSimulation({
           if (line && buf && buf.count > 1) {
             line.visible = true;
             const n = Math.min(buf.count, TRAIL_LENGTH);
-            const baseColor = new THREE.Color(BODY_HEX[i]);
 
-            // Independent color gradient for each body:
-            // Point 0 is oldest (faint tail), Point n-1 is newest (bright glowing head)
-            for (let k = 0; k < n; k++) {
-              const progress = (k + 1) / n;
-              const intensity = 0.15 + 0.85 * Math.pow(progress, 1.25);
-              const cIdx = k * 3;
-              buf.cols[cIdx] = baseColor.r * intensity;
-              buf.cols[cIdx + 1] = baseColor.g * intensity;
-              buf.cols[cIdx + 2] = baseColor.b * intensity;
+            if (buf.dirty) {
+              if (n < TRAIL_LENGTH) {
+                buf.pos.set(buf.ring.subarray(0, n * 3), 0);
+              } else {
+                // Unwrap circular ring buffer in chronological order once per rendered frame
+                const tailLen = (TRAIL_LENGTH - buf.head) * 3;
+                buf.pos.set(buf.ring.subarray(buf.head * 3, TRAIL_LENGTH * 3), 0);
+                if (buf.head > 0) {
+                  buf.pos.set(buf.ring.subarray(0, buf.head * 3), tailLen);
+                }
+              }
+              line.geometry.attributes.position.needsUpdate = true;
+              buf.dirty = false;
             }
 
-            line.geometry.attributes.position.needsUpdate = true;
-            line.geometry.attributes.color.needsUpdate = true;
-            line.geometry.setDrawRange(0, n);
+            // Recompute gradient colors only when sample count changes
+            if (n !== buf.lastRenderedCount) {
+              const baseColor = baseTrailColors[i];
+              for (let k = 0; k < n; k++) {
+                const progress = (k + 1) / n;
+                const intensity = 0.15 + 0.85 * Math.pow(progress, 1.25);
+                const cIdx = k * 3;
+                buf.cols[cIdx] = baseColor.r * intensity;
+                buf.cols[cIdx + 1] = baseColor.g * intensity;
+                buf.cols[cIdx + 2] = baseColor.b * intensity;
+              }
+              line.geometry.attributes.color.needsUpdate = true;
+              line.geometry.setDrawRange(0, n);
+              buf.lastRenderedCount = n;
+            }
           } else if (line) {
             line.visible = false;
           }
@@ -1038,7 +1106,8 @@ export function useThreeSimulation({
       uiAccum += frameDt;
       if (uiAccum > 0.1) {
         uiAccum = 0;
-        const energy = computeEnergy(s.state, s.masses, s.G);
+        const softSq = s.softeningSq ?? SOFTENING_SQ;
+        const energy = computeEnergy(s.state, s.masses, s.G, softSq);
         const p = computeMomentum(s.state, s.masses);
         const L = computeAngularMomentum(s.state, s.masses);
         const err = s.initialEnergy
@@ -1173,9 +1242,12 @@ export function useThreeSimulation({
             H.sep.push(chaosSep);
           }
           const MAX_HISTORY = 2000;
-          Object.keys(H).forEach((k) => {
-            if (H[k].length > MAX_HISTORY) H[k].splice(0, H[k].length - MAX_HISTORY);
-          });
+          const TRIM_BATCH = 200;
+          if (H.t.length > MAX_HISTORY + TRIM_BATCH) {
+            Object.keys(H).forEach((k) => {
+              if (H[k].length > MAX_HISTORY) H[k].splice(0, H[k].length - MAX_HISTORY);
+            });
+          }
         }
 
         onTelemetryUpdate?.({
@@ -1211,6 +1283,7 @@ export function useThreeSimulation({
 
     return () => {
       cancelAnimationFrame(raf);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       resizeObserver.disconnect();
       window.removeEventListener('resize', onResize);
       dom.removeEventListener('pointerdown', onPointerDown);
@@ -1219,6 +1292,16 @@ export function useThreeSimulation({
       dom.removeEventListener('wheel', onWheel);
       dom.removeEventListener('contextmenu', onContextMenu);
       celestialRenderer.dispose();
+
+      // Dispose all scene-owned geometries and materials
+      scene.traverse((obj) => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) {
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          mats.forEach((m) => m?.dispose?.());
+        }
+      });
+
       renderer.dispose();
       if (mount.contains(renderer.domElement)) mount.removeChild(renderer.domElement);
     };

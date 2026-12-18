@@ -1,6 +1,8 @@
-export const BODY_COLORS = [0xffbe40, 0xe2b078, 0xff5733]; // Sun (Solar Amber), Jupiter (Banded Ochre), Mars (Rust Red)
+export const BODY_COLORS = [0xffbe40, 0xe2b078, 0xff5733];
 export const BODY_HEX = ['#ffbe40', '#e2b078', '#ff5733'];
-export const BODY_NAMES = ['BODY 01 (Sun)', 'BODY 02 (Jupiter)', 'BODY 03 (Mars)'];
+// Generic mathematical body labels (GLB meshes below are illustrative visual skins only, not physical radii/compositions)
+export const BODY_NAMES = ['BODY 01', 'BODY 02', 'BODY 03'];
+export const SOLAR_BODY_NAMES = ['BODY 01 (Primary)', 'BODY 02 (Inner)', 'BODY 03 (Outer)'];
 
 // 3D GLTF / GLB Models in public/models/ or CDN URLs
 export const BODY_MODELS = [

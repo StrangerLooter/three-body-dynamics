@@ -2,7 +2,9 @@
  * Pure 3D Vector Math operations with zero Three.js / React dependency.
  */
 
-export const SOFTENING = 1e-4; // epsilon^2 term — prevents division-by-zero singularities
+export const SOFTENING_LENGTH = 0.01; // Plummer softening length (epsilon)
+export const SOFTENING_SQ = SOFTENING_LENGTH * SOFTENING_LENGTH; // epsilon^2 = 1e-4
+export const SOFTENING = SOFTENING_SQ; // Backwards-compatible alias
 
 export const vAdd = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 

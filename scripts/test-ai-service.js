@@ -2,6 +2,7 @@ import assert from 'node:assert';
 import {
   buildSimSnapshot,
   parseNaturalLanguageCommand,
+  getLocalPhysicsAnswer,
   stripThinkTags,
   SYSTEM_PROMPTS,
   TEAM_LINE,
@@ -111,5 +112,13 @@ assert.ok(res.includes('Unrecognized or ambiguous command'), 'Provides help for 
 res = parseNaturalLanguageCommand('What is the physical significance of Lagrange points?', testActions);
 assert.strictEqual(res, null, 'Returns null for general questions');
 
-console.log('  ✅ PASS: parseNaturalLanguageCommand correctly validates and executes supported actions\n');
+console.log('  ✅ PASS: parseNaturalLanguageCommand correctly validates and executes supported actions');
+
+// 5. Test truthful Groq connection status in getLocalPhysicsAnswer
+const noKeyStatus = getLocalPhysicsAnswer('is groq ai connected?', false);
+assert.ok(noKeyStatus.includes('not configured'), 'Must not claim connected when API key is missing');
+const withKeyStatus = getLocalPhysicsAnswer('is groq ai connected?', true);
+assert.ok(withKeyStatus.includes('configured locally'), 'Should report local BYOK configuration when key is present');
+console.log('  ✅ PASS: getLocalPhysicsAnswer reports truthful BYOK configuration status\n');
+
 console.log('🎉 All AI Service tests completed successfully!');

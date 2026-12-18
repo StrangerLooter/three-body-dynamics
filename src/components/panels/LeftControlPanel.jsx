@@ -220,9 +220,10 @@ export function LeftControlPanel({
           <Row label="G CONSTANT">
             <span className="text-cyan-200">{Number(G).toFixed(2)}</span>
           </Row>
-          <ToggleRow label="ADAPTIVE DT" value={adaptiveOn} onChange={onToggleAdaptive} />
+          <ToggleRow label="ADAPTIVE DT (RK4)" value={adaptiveOn} onChange={onToggleAdaptive} />
           {adaptiveOn && (
             <div className="pl-1.5 space-y-1 border-l border-cyan-400/30 ml-1 mt-1">
+              <div className="text-[9px] text-cyan-300/70">Uses RK4 step-doubling (pos + vel norm)</div>
               <Row label="MIN DT">
                 <MiniInput
                   value={dtMin}
@@ -345,7 +346,7 @@ export function LeftControlPanel({
                 value={chaosMaxSep > 0 ? chaosMaxSep.toExponential(2) : '—'}
               />
               <Telemetry
-                label="λ (LYAPUNOV)"
+                label="λ_FT (DIVERGENCE)"
                 value={chaosLyap != null ? chaosLyap.toExponential(2) : '—'}
                 color="text-violet-300"
               />

@@ -1,8 +1,6 @@
-import { vSub, vDot } from './vectorMath.js';
-
 /**
- * Phase-space separation metric between twin systems A & B:
- * Euclidean distance summed across each body's position coordinates.
+ * Positional separation metric between twin systems A & B:
+ * Euclidean distance across each body's position coordinates.
  */
 export function computeSeparation(stateA, stateB) {
   if (!stateA || !stateB || !stateA.pos || !stateB.pos) return 0;
@@ -22,8 +20,69 @@ export function computeSeparation(stateA, stateB) {
 }
 
 /**
- * Approximate Lyapunov exponent estimation:
- * λ ≈ ln(d(t) / d(0)) / (t - t0)
+ * Dimensionally-scaled 6N phase-space separation norm between twin systems A & B:
+ * sqrt(sum_i (|dr_i|^2 + velWeight * |dv_i|^2))
+ */
+export function computePhaseSpaceSeparation(stateA, stateB, velWeight = 1.0) {
+  if (!stateA || !stateB || !stateA.pos || !stateB.pos) return 0;
+  let sumSq = 0;
+  const len = Math.min(stateA.pos.length, stateB.pos.length);
+  for (let i = 0; i < len; i++) {
+    const pA = stateA.pos[i];
+    const pB = stateB.pos[i];
+    const vA = stateA.vel[i];
+    const vB = stateB.vel[i];
+    const dx = pA[0] - pB[0];
+    const dy = pA[1] - pB[1];
+    const dz = pA[2] - pB[2];
+    const dvx = vA[0] - vB[0];
+    const dvy = vA[1] - vB[1];
+    const dvz = vA[2] - vB[2];
+    sumSq += dx * dx + dy * dy + dz * dz + velWeight * (dvx * dvx + dvy * dvy + dvz * dvz);
+  }
+  return Math.sqrt(sumSq);
+}
+
+/**
+ * Benettin-style tangent-vector renormalization:
+ * Rescales stateB's phase-space offset from stateA back to `targetSep`
+ * while preserving the perturbation direction.
+ * Returns { stateB, logFactor } where logFactor = ln(currentSep / targetSep).
+ */
+export function renormalizeTwinState(stateA, stateB, targetSep = 1e-6, velWeight = 1.0) {
+  const currentSep = computePhaseSpaceSeparation(stateA, stateB, velWeight);
+  if (currentSep <= 0 || targetSep <= 0) {
+    return { stateB, logFactor: 0, currentSep };
+  }
+  const scale = targetSep / currentSep;
+  const nextPos = stateB.pos.map((pB, i) => {
+    const pA = stateA.pos[i];
+    return [
+      pA[0] + (pB[0] - pA[0]) * scale,
+      pA[1] + (pB[1] - pA[1]) * scale,
+      pA[2] + (pB[2] - pA[2]) * scale,
+    ];
+  });
+  const nextVel = stateB.vel.map((vB, i) => {
+    const vA = stateA.vel[i];
+    return [
+      vA[0] + (vB[0] - vA[0]) * scale,
+      vA[1] + (vB[1] - vA[1]) * scale,
+      vA[2] + (vB[2] - vA[2]) * scale,
+    ];
+  });
+  return {
+    stateB: { pos: nextPos, vel: nextVel },
+    logFactor: Math.log(currentSep / targetSep),
+    currentSep,
+  };
+}
+
+/**
+ * Finite-time positional divergence rate estimate:
+ * lambda_FT ≈ ln(d(t) / d(0)) / (t - t0)
+ * Note: For unrenormalized twin trajectories, this is a finite-time divergence rate,
+ * not a true infinite-time Benettin maximum Lyapunov exponent.
  */
 export function estimateLyapunov(initialSep, currentSep, elapsed) {
   if (elapsed <= 1e-6 || initialSep <= 0 || currentSep <= 0) return null;

@@ -66,7 +66,7 @@ export function ApiKeyModal({ isOpen, onClose, onKeySaved, currentModel = 'opena
         </div>
 
         <p className="text-[#929298] text-xs leading-relaxed mb-4">
-          Physics Copilot uses the high-speed Groq LPU inference cloud to reason over 3D orbital telemetry, conduct numerical diagnostics, and guide physical intuition. Keys are stored locally in your browser.
+          Physics Copilot connects directly from your browser to the Groq API. Your BYOK key is stored only in this browser&apos;s <code className="text-[#F2F2F3]">localStorage</code> and is never uploaded to any project backend.
         </p>
 
         {/* API Key Input */}

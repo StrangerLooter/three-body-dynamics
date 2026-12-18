@@ -28,9 +28,9 @@ Designed for physics students, educators, and astronomy enthusiasts, the simulat
 | **Ultra-Fast 3D Asset Loading** | All GLB models compressed by **~94%** down to a total payload of **~2.18 MB** across all bodies, loaded via parallel browser preloading and cached permanently with immutable HTTP headers. |
 | **Dynamic Collision Warning HUD** | Real-time close encounter & collision alerts featuring screen-space occlusion avoidance, draggable positioning, and compact minimization mode so orbits remain visible. |
 | **Physics Engine** | 4th-Order Runge-Kutta (RK4), symplectic Velocity Verlet, and Euler integrators with step-doubling adaptive time-stepping, pairwise symmetric force evaluation, and Plummer singularity softening. |
-| **Lagrange Equilibrium** | Real-time numerical calculation and 3D visualization of the 5 Lagrange equilibrium points ($L_1, L_2, L_3, L_4, L_5$). |
+| **Lagrange Equilibrium** | Instantaneous CR3BP rotating-frame solver using bracketed bisection for $L_1, L_2, L_3$ and Gascheau mass-ratio stability classification for $L_4, L_5$. |
 | **Spacetime Mesh** | 3D tension-colored fabric mesh dynamically warped according to the exact gravitational potential well $U(\vec{r})$ with zero-allocation math routines. |
-| **Chaos Lab** | Real-time twin system perturbation ($A/B$), phase-space divergence tracking, and numerical Lyapunov exponent ($\lambda$) estimation. |
+| **Chaos Lab** | Real-time twin system perturbation ($A/B$) with synchronized integration steps and finite-time positional divergence rate ($\lambda_{\text{FT}}$) estimation. |
 | **Gravitational Field** | Directional field lines, magnitude-encoded vector fields, potential well heatmap contours, and tracer particle flow. |
 | **Gravitational Audio** | Procedural Web Audio API sonification of orbital acceleration, gravitational wave chirps on close approach, and deep-space cosmic drone. |
 | **Phase Space Analysis** | 2D $(x, v_x)$ state-space attractor trajectories, energy/momentum conservation charts, and CSV/JSON data export. |
@@ -48,7 +48,7 @@ $$\vec{a}_i = G \sum_{j \neq i} \frac{m_j (\vec{r}_j - \vec{r}_i)}{(|\vec{r}_j -
 
 To optimize computational throughput, the simulation implements Newton's Third Law ($\vec{F}_{ij} = -\vec{F}_{ji}$), reducing pairwise distance calculations from $N(N-1)$ to $\frac{N(N-1)}{2}$ (3 pairs instead of 6 evaluations per step).
 
-*Where $\epsilon = 0.05$ is the Plummer softening parameter preventing mathematical infinities during near-zero periapsis passages.*
+*Where $\epsilon = 0.01$ ($\epsilon^2 = 10^{-4}$) is the Plummer softening length preventing numerical singularities during close encounters in general presets; idealized mathematical reference presets (`Figure-8`, `Lagrange Triangle`) run with $\epsilon^2 = 0$.*
 
 ### 2. Numerical Integration Schemes
 
@@ -78,10 +78,10 @@ $$\begin{aligned}
 - **Total Angular Momentum:**
   $$\vec{L} = \sum_{i=1}^3 (\vec{r}_i \times m_i \vec{v}_i) = \text{const}$$
 
-### 4. Deterministic Chaos & Lyapunov Exponent ($\lambda$)
-In the Chaos Lab, an identical perturbed twin system $B$ is evolved synchronously with state separation $\delta_0 = 10^{-6}$:
-$$\lambda \approx \frac{1}{t - t_0} \ln\left( \frac{\|\Delta \vec{r}(t)\|}{\|\Delta \vec{r}(0)\|} \right)$$
-A strictly positive Lyapunov exponent ($\lambda > 0$) demonstrates the exponential divergence of trajectories characteristic of deterministic chaos.
+### 4. Deterministic Chaos & Finite-Time Divergence Rate ($\lambda_{\text{FT}}$)
+In the Chaos Lab, a perturbed twin system $B$ is evolved synchronously with identical integrator and timestep decisions from initial separation $\delta_0 = 10^{-6}$:
+$$\lambda_{\text{FT}} \approx \frac{1}{t - t_0} \ln\left( \frac{\|\Delta \vec{r}(t)\|}{\|\Delta \vec{r}(0)\|} \right)$$
+Because the twin trajectories are not periodically renormalized in the live overlay, $\lambda_{\text{FT}}$ is a finite-time positional divergence rate rather than an infinite-time Benettin maximum Lyapunov exponent (`chaos.js` also provides 6N phase-space separation and Benettin renormalization helpers).
 
 ### 5. Stable Periodic Choreographies
 
@@ -91,9 +91,10 @@ A celebrated zero-angular-momentum ($\mathbf{L} = \mathbf{0}$) choreography wher
 - **Phase-Space KAM Tori:** Bounded by invariant Kolmogorov-Arnold-Moser tori, conferring long-term quasi-periodic stability against small perturbations.
 
 #### B. Lagrange's Equilateral Triangle Choreography (1772)
-Three equal masses placed at the vertices of an equilateral triangle rotating uniformly around their barycenter with speed $v = \sqrt{Gm/L}$.
-- **Gascheau Stability Condition:** In the rotating frame, triangular equilibria remain linearly stable when:
+Three equal masses placed at the vertices of an equilateral triangle rotating uniformly around their barycenter with speed $v = \sqrt{1/\sqrt{3}} \approx 0.75984$ (for $G=1, R=1, m_i=1$) form an **exact rotating central-configuration solution**.
+- **Gascheau Linear Stability Condition:** In the rotating frame, triangular equilibria are linearly stable only when:
   $$\frac{m_1 m_2 + m_2 m_3 + m_3 m_1}{(m_1 + m_2 + m_3)^2} < \frac{1}{27} \approx 0.037037$$
+  For three equal masses, this ratio is $1/3 > 1/27$, so the equal-mass triangle is an exact periodic orbit that is **not linearly stable** under perturbations (unlike restricted Trojan systems).
 
 ---
 
@@ -103,7 +104,8 @@ The integrated AI Copilot workstation features:
 * **Minimalist UI & Zero Clutter:** Clean, distraction-free conversational experience with secondary tools, live telemetry, and 10 specialized physics modes tucked into a collapsible bottom accessory drawer.
 * **KaTeX LaTeX & Markdown Tables:** Native KaTeX formula typesetting ($...$ and $$...$$) and responsive, sticky-header Markdown tables for all coordinates, masses, and velocities.
 * **Background Simulation Control via Chat:** Type natural language commands such as `"set triangle and run"`, `"run"`, `"pause"`, `"reset"`, or click embedded interactive action chips (`[🔺 Set Triangle & Run]`, `[🌀 Set Figure-8 & Run]`) to manipulate the 3D physics engine instantly.
-* **20 Performance Optimizations:** In-memory LRU semantic caching (0ms response time for static queries), telemetry prompt compression from ~450 to ~90 tokens, numerical quantization, rate-limit retry with backoff, `React.memo` component memoization, and user-aware smart autoscroll.
+* **Performance & Reliability:** In-memory exact-query LRU caching (0ms response time for repeated normalized queries), compact telemetry snapshots (~90 tokens), `Retry-After` & exponential backoff with `AbortSignal` cancellation, `React.memo` component memoization, and user-aware smart autoscroll.
+* **BYOK Security Model:** Users supply their own Groq API key in the in-app Settings modal (stored locally in browser `localStorage`); no shared server secret is embedded in the client bundle.
 
 ---
 
@@ -183,21 +185,27 @@ three-body-dynamics/
 
 ---
 
-## 🧪 Testing & Verification
+## 🧪 Testing & Validation
 
-The repository includes an automated mathematical and physics integrity test suite:
+The repository includes automated test suites for physics invariants, AI command parsing, and data exports, plus a GitHub Actions CI workflow (`.github/workflows/ci.yml`):
 
 ```bash
-npm test
+npm test          # Runs physics, AI service, and export test suites
+npm run build     # Verifies production Vite + Tailwind CSS bundle
 ```
 
-### Verified Test Cases:
-1. **Vector Math Integrity**: Verification of 3D vector addition, subtraction, scaling, dot products, and right-hand rule cross products.
-2. **Gravitational Potential Math**: Zero-allocation coordinate scalar potential computation matches vector-based formulations within $10^{-12}$.
-3. **Conservation of Energy in RK4**: Validates energy conservation over 100 simulation steps of the Chenciner–Montgomery Figure-8 orbit with relative error $< 10^{-4}$.
-4. **Symplectic Momentum Conservation**: Velocity Verlet conservation of linear and angular momentum within $10^{-6}$.
-5. **Lagrange Solver Verification**: Solves all five collinear and equilateral equilibrium points ($L_1–L_5$) with finite coordinates.
-6. **Orbital Presets Completeness**: Validates physical validity of initial velocities, masses, and coordinates across all preset systems.
+### Verified Test Suites:
+1. **Physics & Mathematical Integrity (`scripts/test-physics-integrity.js`)**:
+   - Vector arithmetic, zero-allocation potential equivalence, and softening consistency (`SOFTENING_SQ = 1e-4`, finite-difference potential-gradient check).
+   - Pair-force symmetry (Newton's 3rd law), linear momentum, and angular momentum conservation.
+   - RK4 (4th-order) and Euler (1st-order) convergence rates, Velocity Verlet time reversibility, and adaptive RK4 step-doubling normalized error + bounded step controller.
+   - Figure-8 planarity ($z = 0, v_z = 0$) and one-period recurrence ($T \approx 6.3259$, unsoftened).
+   - Lagrange CR3BP collinear root residuals ($< 10^{-10}$) and Gascheau stability classification.
+   - Chaos twin 6N phase-space separation and Benettin renormalization.
+2. **AI Service & Command Parser (`scripts/test-ai-service.js`)**:
+   - `<think>` tag stripping, system prompts, telemetry snapshots, natural-language simulation commands, and truthful BYOK configuration status.
+3. **Export Service (`scripts/test-export-service.js`)**:
+   - Empty history export, CSV header/row alignment, JSON parseability, and non-finite (`NaN`) handling.
 
 ---
 

@@ -2,6 +2,7 @@ import React, { useRef, useState, useEffect, useCallback } from 'react';
 import * as THREE from 'three';
 import {
   PRESETS,
+  SOFTENING_SQ,
   computeEnergy,
   computeSeparation,
   vAdd,
@@ -47,19 +48,25 @@ import { WarningNotificationManager } from './components/hud/WarningNotification
 
 function makeInitialSimState(presetKey = 'solarSystem') {
   const preset = PRESETS[presetKey]();
+  const softeningSq = preset.softeningSq ?? SOFTENING_SQ;
+  const state = JSON.parse(JSON.stringify(preset.state));
+  const masses = [...preset.masses];
+  const initialEnergy = computeEnergy(state, masses, 1, softeningSq).total;
   return {
     presetKey,
-    masses: [...preset.masses],
+    masses,
     radii: [...(preset.radii || [0.16, 0.14, 0.11])],
-    state: JSON.parse(JSON.stringify(preset.state)),
+    state,
     initialState: JSON.parse(JSON.stringify(preset.state)),
     G: 1,
+    softeningSq,
     dt: 0.006,
     integrator: 'rk4',
     speed: 1,
     running: false,
     simTime: 0,
-    initialEnergy: null,
+    initialEnergy,
+    adaptiveRejections: 0,
     trailsOn: true,
     showVectors: false,
     showCOM: true,
@@ -286,9 +293,13 @@ export default function App() {
     s.state = JSON.parse(JSON.stringify(s.initialState));
     s.simTime = 0;
     s.running = false;
-    s.initialEnergy = computeEnergy(s.state, s.masses, s.G).total;
+    s.initialEnergy = computeEnergy(s.state, s.masses, s.G, s.softeningSq ?? SOFTENING_SQ).total;
     if (trailBuffersRef.current) {
-      trailBuffersRef.current.forEach((b) => (b.count = 0));
+      trailBuffersRef.current.forEach((b) => {
+        b.count = 0;
+        b.head = 0;
+        b.dirty = false;
+      });
     }
     if (trailLinesRef.current) {
       trailLinesRef.current.forEach((l) => l?.geometry?.setDrawRange(0, 0));
@@ -313,7 +324,11 @@ export default function App() {
   const clearTrails = useCallback(() => {
     audio.playUiBeep(480, 0.04);
     if (trailBuffersRef.current) {
-      trailBuffersRef.current.forEach((b) => (b.count = 0));
+      trailBuffersRef.current.forEach((b) => {
+        b.count = 0;
+        b.head = 0;
+        b.dirty = false;
+      });
     }
     if (trailLinesRef.current) {
       trailLinesRef.current.forEach((l) => l?.geometry?.setDrawRange(0, 0));
@@ -323,25 +338,40 @@ export default function App() {
   const stepOnce = useCallback(() => {
     audio.playUiBeep(560, 0.03);
     const s = simRef.current;
-    s.state = integrateStep(s.state, s.masses, s.G, s.dt, s.integrator);
+    const method = s.adaptiveOn ? 'rk4' : s.integrator;
+    const softSq = s.softeningSq ?? SOFTENING_SQ;
+    s.state = integrateStep(s.state, s.masses, s.G, s.dt, method, softSq);
+    if (s.chaosOn && sysBRef.current) {
+      sysBRef.current.state = integrateStep(
+        sysBRef.current.state,
+        s.masses,
+        s.G,
+        s.dt,
+        method,
+        softSq
+      );
+    }
     s.simTime += s.dt;
     if (trailBuffersRef.current && s.trailsOn) {
       for (let i = 0; i < 3; i++) {
         const buf = trailBuffersRef.current[i];
         if (buf) {
           const pos = s.state.pos[i];
-          if (buf.count < TRAIL_LENGTH) {
-            const idx = buf.count * 3;
-            buf.pos[idx] = pos[0];
-            buf.pos[idx + 1] = pos[1];
-            buf.pos[idx + 2] = pos[2];
+          const ring = buf.ring || buf.pos;
+          const idx = buf.head !== undefined ? buf.head * 3 : Math.min(buf.count, TRAIL_LENGTH - 1) * 3;
+          if (buf.ring) {
+            ring[idx] = pos[0];
+            ring[idx + 1] = pos[1];
+            ring[idx + 2] = pos[2];
+            buf.head = (buf.head + 1) % TRAIL_LENGTH;
+            buf.count = Math.min(buf.count + 1, TRAIL_LENGTH);
+            buf.dirty = true;
+          } else if (buf.count < TRAIL_LENGTH) {
+            const cIdx = buf.count * 3;
+            buf.pos[cIdx] = pos[0];
+            buf.pos[cIdx + 1] = pos[1];
+            buf.pos[cIdx + 2] = pos[2];
             buf.count++;
-          } else {
-            buf.pos.copyWithin(0, 3);
-            const lastIdx = (TRAIL_LENGTH - 1) * 3;
-            buf.pos[lastIdx] = pos[0];
-            buf.pos[lastIdx + 1] = pos[1];
-            buf.pos[lastIdx + 2] = pos[2];
           }
         }
       }
@@ -359,11 +389,14 @@ export default function App() {
   };
 
   const setMass = (i, v) => {
-    simRef.current.masses[i] = v;
+    const s = simRef.current;
+    s.masses[i] = v;
+    s.initialEnergy = computeEnergy(s.state, s.masses, s.G, s.softeningSq ?? SOFTENING_SQ).total;
+    clearHistoryArrays();
     setUi((p) => {
       const masses = [...p.masses];
       masses[i] = v;
-      return { ...p, masses };
+      return { ...p, masses, energyError: 0 };
     });
   };
 
@@ -373,7 +406,11 @@ export default function App() {
     simRef.current = fresh;
     sysBRef.current = null;
     if (trailBuffersRef.current) {
-      trailBuffersRef.current.forEach((b) => (b.count = 0));
+      trailBuffersRef.current.forEach((b) => {
+        b.count = 0;
+        b.head = 0;
+        b.dirty = false;
+      });
     }
     if (trailLinesRef.current) {
       trailLinesRef.current.forEach((l) => l?.geometry?.setDrawRange(0, 0));
@@ -538,7 +575,8 @@ export default function App() {
     target.pos[idx] = p;
     target.vel[idx] = v;
     if (ui.editMode === 'live') {
-      s.initialEnergy = computeEnergy(s.state, s.masses, s.G).total;
+      s.initialEnergy = computeEnergy(s.state, s.masses, s.G, s.softeningSq ?? SOFTENING_SQ).total;
+      clearHistoryArrays();
     }
   };
 
@@ -653,7 +691,7 @@ export default function App() {
         // Zero-roundtrip instant command execution for simulation controls
         reply = nlpReply;
       } else {
-        const localAnswer = getLocalPhysicsAnswer(text);
+        const localAnswer = getLocalPhysicsAnswer(text, !!groqKey);
         if (localAnswer) {
           reply = localAnswer;
         } else {

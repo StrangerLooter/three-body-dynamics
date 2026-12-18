@@ -1,9 +1,9 @@
-import { vAdd, vSub, vScale, vDot, vLen, vCross, SOFTENING } from './vectorMath.js';
+import { vAdd, vSub, vScale, vDot, vLen, vCross, SOFTENING_SQ } from './vectorMath.js';
 
 /**
  * Total energy calculation (Kinetic + Gravitational Potential)
  */
-export function computeEnergy(state, masses, G = 1) {
+export function computeEnergy(state, masses, G = 1, softeningSq = SOFTENING_SQ) {
   let KE = 0;
   for (let i = 0; i < masses.length; i++) {
     KE += 0.5 * masses[i] * vDot(state.vel[i], state.vel[i]);
@@ -12,8 +12,10 @@ export function computeEnergy(state, masses, G = 1) {
   for (let i = 0; i < masses.length; i++) {
     for (let j = i + 1; j < masses.length; j++) {
       const d = vSub(state.pos[j], state.pos[i]);
-      const dist = Math.sqrt(vDot(d, d) + SOFTENING);
-      PE -= (G * masses[i] * masses[j]) / dist;
+      const dist = Math.sqrt(vDot(d, d) + softeningSq);
+      if (dist > 0) {
+        PE -= (G * masses[i] * masses[j]) / dist;
+      }
     }
   }
   return { KE, PE, total: KE + PE };

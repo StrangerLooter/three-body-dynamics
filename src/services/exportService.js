@@ -1,23 +1,29 @@
 import { EXPORT_KEYS } from '../constants/exportKeys.js';
 
-export function buildExportCSV(H) {
-  const n = H.t ? H.t.length : 0;
+export function buildExportCSV(H = {}) {
+  const n = H?.t ? H.t.length : 0;
   const lines = [EXPORT_KEYS.join(',')];
   for (let i = 0; i < n; i++) {
     lines.push(
-      EXPORT_KEYS.map((k) => (H[k] && H[k][i] !== undefined ? H[k][i] : '')).join(',')
+      EXPORT_KEYS.map((k) => {
+        const val = H[k]?.[i];
+        if (val === undefined || val === null) return '';
+        if (typeof val === 'number' && !Number.isFinite(val)) return '';
+        return val;
+      }).join(',')
     );
   }
   return lines.join('\n');
 }
 
-export function buildExportJSON(H) {
-  const n = H.t ? H.t.length : 0;
+export function buildExportJSON(H = {}) {
+  const n = H?.t ? H.t.length : 0;
   const rows = [];
   for (let i = 0; i < n; i++) {
     const row = {};
     EXPORT_KEYS.forEach((k) => {
-      row[k] = H[k] ? H[k][i] : null;
+      const val = H[k]?.[i];
+      row[k] = typeof val === 'number' && !Number.isFinite(val) ? null : (val ?? null);
     });
     rows.push(row);
   }
@@ -33,7 +39,7 @@ export function downloadTextFile(content, filename, mime = 'text/plain') {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function captureCanvasScreenshot(renderer, filename = `three-body-dynamics-${Date.now()}.png`) {
