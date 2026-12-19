@@ -35,36 +35,32 @@ const FEATURES = [
   },
   {
     tag: 'REPRODUCIBILITY',
-    title: 'Experiment Manifests & AI Copilot',
+    title: 'Experiment Manifests & Share URLs',
     description:
-      'Export versioned JSON manifests, generate compact shareable experiment links (#sim=v1:...), and query the optional AI Copilot for guided orbit setups.',
+      'Export and reload versioned JSON experiment manifests, share compact #sim=v1 URLs, and query the optional AI Copilot for guided orbit setups.',
   },
 ];
 
 const DOC_LINKS = [
   {
     title: 'Physics Knowledge Centre',
-    subtitle: 'Undergraduate guides on three-body equations, chaos, integrators & Lagrange points',
-    href: '/learn',
-    internal: true,
+    subtitle: 'Interactive undergraduate guides for three-body physics, chaos, and integrators',
+    path: '/learn',
   },
   {
-    title: 'Scientific Validation & Limitations',
-    subtitle: 'Conservation diagnostics, CR3BP validity gating & SpaceGrid scope',
-    href: '/science',
-    internal: true,
+    title: 'Scientific Validation & Scope',
+    subtitle: 'Conservation diagnostics, softening consistency, and model disclaimers',
+    path: '/science',
   },
   {
     title: 'Simulator User Guide',
-    subtitle: 'Presets, keyboard shortcuts, Chaos Lab & manifest workflows',
-    href: '/guide',
-    internal: true,
+    subtitle: 'Presets, keyboard shortcuts, and experiment export workflows',
+    path: '/guide',
   },
   {
     title: 'GitHub Repository',
-    subtitle: 'Source code, test suite, and technical documentation',
+    subtitle: 'Source code, 16 automated test suites, and validation reports',
     href: CREATOR_PROFILE.githubRepoUrl,
-    internal: false,
   },
 ];
 
@@ -85,14 +81,10 @@ const FAQS = [
     q: 'Is the SpaceGrid visualization General Relativity?',
     a: 'No. SpaceGrid renders a bounded visualization of the Newtonian scalar gravitational potential Φ(r) = −G Σ mᵢ / √(rᵢ² + ε²). It is a classical potential-relief aid, not a numerical solution of Einstein’s field equations.',
   },
-  {
-    q: 'Does the landing page load heavy 3D assets upfront?',
-    a: 'No. The landing page at / is a lightweight semantic shell. Three.js and the WebGL simulation workspace are lazy-loaded only when you launch /app.',
-  },
 ];
 
 export default function LandingPage({ onLaunch, onNavigate }) {
-  const [showMore, setShowMore] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
   const detailsRef = useRef(null);
   const year = new Date().getFullYear();
 
@@ -120,25 +112,26 @@ export default function LandingPage({ onLaunch, onNavigate }) {
 
   const handleLaunchClick = (event) => handleRouteClick(event, '/app');
 
-  const handleToggleMore = () => {
-    setShowMore((prev) => {
-      const next = !prev;
-      if (next) {
-        setTimeout(() => {
-          detailsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }, 60);
-      }
-      return next;
-    });
+  const handleToggleDetails = () => {
+    if (!showDetails) {
+      setShowDetails(true);
+      setTimeout(() => {
+        detailsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    } else {
+      setShowDetails(false);
+    }
   };
 
   return (
-    <div className="w-full h-[var(--app-height)] overflow-y-auto overflow-x-hidden bg-black text-slate-200 selection:bg-cyan-400/20 selection:text-cyan-200">
-      {/* ───────────────────────────────────────────────────────────── */}
-      {/* FIRST SCREEN: CLASSIC WELCOME HERO VIEW (DEFAULT VIEW)        */}
-      {/* ───────────────────────────────────────────────────────────── */}
-      <div className="w-full min-h-[var(--app-height)] bg-black flex flex-col justify-between items-center text-center px-4 sm:px-8 py-6 relative overflow-hidden font-mono">
-        {/* Background ambient lighting - Deep cosmic glow */}
+    <div
+      className={`w-full h-[var(--app-height)] bg-black text-slate-200 relative font-mono ${
+        showDetails ? 'overflow-y-auto overflow-x-hidden' : 'overflow-hidden'
+      }`}
+    >
+      {/* Classic Hero Section — Preserved Default Viewport Look */}
+      <section className="w-full min-h-[var(--app-height)] bg-black flex flex-col justify-between items-center text-center px-4 sm:px-8 py-6 relative overflow-hidden select-none">
+        {/* Background ambient lighting */}
         <div
           className="absolute inset-0 pointer-events-none z-0"
           style={{
@@ -157,18 +150,16 @@ export default function LandingPage({ onLaunch, onNavigate }) {
         />
 
         {/* 1. TOP NAVBAR */}
-        <header className="w-full max-w-7xl mx-auto flex items-center justify-between gap-2 z-20 pt-1">
-          <a
-            href="/"
-            className="flex items-center gap-2.5 sm:gap-3.5 group cursor-pointer min-w-0"
-          >
-            <div className="relative w-8 h-8 sm:w-9 sm:h-9 shrink-0 flex items-center justify-center">
+        <header className="w-full max-w-7xl mx-auto flex items-center justify-between z-20 pt-1">
+          <a href="/" className="flex items-center gap-3.5 group">
+            <div className="relative w-9 h-9 flex items-center justify-center">
               <div className="absolute inset-0 rounded-full bg-cyan-400/20 blur-md group-hover:bg-cyan-400/40 transition-all duration-300" />
               <svg
-                className="w-7 h-7 sm:w-8 sm:h-8 text-cyan-400 relative z-10 transition-transform duration-700 group-hover:rotate-180"
+                className="w-8 h-8 text-cyan-400 relative z-10 transition-transform duration-700 group-hover:rotate-180"
                 viewBox="0 0 100 100"
                 fill="none"
                 xmlns="http://www.w3.org/2000/svg"
+                aria-hidden="true"
               >
                 <circle cx="50" cy="50" r="5" fill="#22d3ee" />
                 <path
@@ -194,20 +185,20 @@ export default function LandingPage({ onLaunch, onNavigate }) {
                 />
               </svg>
             </div>
-            <span className="text-white text-[10px] sm:text-sm font-semibold tracking-[0.16em] sm:tracking-[0.24em] uppercase font-mono truncate">
+            <span className="text-white text-xs sm:text-sm font-semibold tracking-[0.24em] uppercase font-mono">
               THREE-BODY DYNAMICS
             </span>
           </a>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-3">
             <a
               href={CREATOR_PROFILE.githubRepoUrl}
               target="_blank"
               rel="noopener noreferrer"
               id="nav-github-btn"
-              className="hidden sm:flex items-center gap-2 px-4 py-2 rounded-full bg-[#0c1017] hover:bg-[#161b22] text-white border border-white/20 hover:border-white/40 text-xs sm:text-sm font-sans font-medium transition-all duration-200 shadow-sm cursor-pointer"
+              className="flex items-center gap-2 px-4 py-2 rounded-full bg-[#0c1017] hover:bg-[#161b22] text-white border border-white/20 hover:border-white/40 text-xs sm:text-sm font-sans font-medium transition-all duration-200 shadow-sm cursor-pointer"
             >
-              <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+              <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
               </svg>
               <span>GitHub</span>
@@ -217,7 +208,7 @@ export default function LandingPage({ onLaunch, onNavigate }) {
               href="/app"
               onClick={handleLaunchClick}
               id="nav-launch-btn"
-              className="flex items-center gap-1.5 px-3.5 sm:px-5 py-2 rounded-full bg-[#00d2ff] hover:bg-[#38bdf8] text-black font-semibold text-xs sm:text-sm shadow-[0_0_20px_rgba(0,210,255,0.7)] hover:shadow-[0_0_30px_rgba(0,210,255,0.95)] active:scale-95 transition-all duration-200 cursor-pointer font-sans"
+              className="flex items-center gap-1.5 px-5 py-2 rounded-full bg-[#00d2ff] hover:bg-[#38bdf8] text-black font-semibold text-xs sm:text-sm shadow-[0_0_20px_rgba(0,210,255,0.7)] hover:shadow-[0_0_30px_rgba(0,210,255,0.95)] active:scale-95 transition-all duration-200 cursor-pointer font-sans"
             >
               <span>Launch Simulation</span>
               <span className="text-sm font-bold">→</span>
@@ -226,17 +217,17 @@ export default function LandingPage({ onLaunch, onNavigate }) {
         </header>
 
         {/* 2. HERO CENTER CONTENT */}
-        <main className="flex flex-col items-center justify-center flex-1 z-10 max-w-4xl mx-auto my-auto py-8 w-full">
-          <div className="text-[10px] sm:text-xs tracking-[0.3em] sm:tracking-[0.42em] text-slate-300 uppercase font-mono font-medium mb-4 sm:mb-6">
+        <main className="flex flex-col items-center justify-center flex-1 z-10 max-w-4xl mx-auto my-auto py-8">
+          <div className="text-[11px] sm:text-xs tracking-[0.42em] text-slate-300 uppercase font-mono font-medium mb-4 sm:mb-6">
             EXPLORE &nbsp;·&nbsp; SIMULATE &nbsp;·&nbsp; LEARN &nbsp;·&nbsp; DISCOVER
           </div>
 
-          <h1 className="flex flex-col items-center justify-center mb-6 select-none">
-            <span className="font-orbitron font-black text-4xl sm:text-7xl md:text-8xl lg:text-[98px] tracking-wider text-white leading-none drop-shadow-[0_4px_30px_rgba(255,255,255,0.3)]">
+          <h1 className="flex flex-col items-center justify-center mb-6 font-orbitron font-black text-5xl sm:text-7xl md:text-8xl lg:text-[98px] tracking-wider leading-none select-none">
+            <span className="text-white drop-shadow-[0_4px_30px_rgba(255,255,255,0.3)]">
               THREE-BODY
             </span>
             <span
-              className="font-orbitron font-black text-4xl sm:text-7xl md:text-8xl lg:text-[98px] tracking-wider leading-none mt-1 sm:mt-2"
+              className="mt-1 sm:mt-2"
               style={{
                 backgroundImage: `url(${dynamicsNebula})`,
                 backgroundSize: 'cover',
@@ -254,39 +245,33 @@ export default function LandingPage({ onLaunch, onNavigate }) {
             </span>
           </h1>
 
-          <p className="text-slate-300 text-xs sm:text-sm md:text-base max-w-xl mx-auto mb-8 font-light leading-relaxed tracking-wide px-2">
-            A high-precision 3D numerical laboratory for classical gravitational dynamics,
+          <p className="text-slate-300 text-xs sm:text-sm md:text-base max-w-xl mx-auto mb-9 font-light leading-relaxed tracking-wide px-4">
+            A 3D numerical laboratory for classical gravitational dynamics,
             <br className="hidden sm:inline" /> chaotic sensitivity, and Newtonian potential relief.
           </p>
 
-          {/* Big Center CTA Button: ENTER SIMULATION */}
-          <a
-            href="/app"
-            onClick={handleLaunchClick}
-            className="relative group cursor-pointer inline-block"
-          >
+          <a href="/app" onClick={handleLaunchClick} className="relative group cursor-pointer">
             <div
               className="p-[1.5px] rounded-full transition-all duration-300 group-hover:scale-105"
               style={{
                 background:
                   'linear-gradient(90deg, #00d2ff 0%, #38bdf8 30%, #a855f7 70%, #ec4899 100%)',
-                boxShadow:
-                  '0 0 25px rgba(0, 210, 255, 0.4), 0 0 45px rgba(168, 85, 247, 0.35)',
+                boxShadow: '0 0 25px rgba(0, 210, 255, 0.4), 0 0 45px rgba(168, 85, 247, 0.35)',
               }}
             >
-              <div className="flex items-center gap-3 sm:gap-3.5 pl-2 pr-5 sm:pr-6 py-2 rounded-full bg-[#050914] transition-colors group-hover:bg-[#080e1e]">
+              <div className="flex items-center gap-3.5 pl-2 pr-6 py-2 rounded-full bg-[#050914] transition-colors group-hover:bg-[#080e1e]">
                 <div
-                  className="w-9 h-9 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-transform group-hover:scale-110"
+                  className="w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition-transform group-hover:scale-110"
                   style={{
                     background: 'linear-gradient(135deg, #00d2ff 0%, #38bdf8 100%)',
                     boxShadow: '0 0 18px rgba(0, 210, 255, 0.8)',
                   }}
                 >
-                  <svg className="w-4 h-4 fill-white ml-0.5" viewBox="0 0 24 24">
+                  <svg className="w-4 h-4 fill-white ml-0.5" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M8 5v14l11-7z" />
                   </svg>
                 </div>
-                <span className="text-white font-mono font-bold text-xs sm:text-sm tracking-[0.2em] sm:tracking-[0.24em] uppercase">
+                <span className="text-white font-mono font-bold text-xs sm:text-sm tracking-[0.24em] uppercase">
                   ENTER SIMULATION
                 </span>
                 <span className="text-slate-300 font-mono text-base transition-transform group-hover:translate-x-1.5 duration-200">
@@ -295,25 +280,11 @@ export default function LandingPage({ onLaunch, onNavigate }) {
               </div>
             </div>
           </a>
-
-          {/* View More Toggle Button */}
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={handleToggleMore}
-              aria-expanded={showMore}
-              aria-controls="landing-details-drawer"
-              className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-4 py-1.5 font-mono text-[11px] uppercase tracking-[0.2em] text-slate-300 transition hover:border-cyan-400/50 hover:bg-cyan-400/10 hover:text-cyan-200 cursor-pointer"
-            >
-              <span>{showMore ? 'Hide Details' : 'View More'}</span>
-              <span className="text-cyan-300">{showMore ? '↑' : '↓'}</span>
-            </button>
-          </div>
         </main>
 
-        {/* 3. HERO FOOTER ATTRIBUTION */}
-        <footer className="w-full max-w-4xl mx-auto flex flex-col items-center z-20 pb-2">
-          <div className="flex items-center justify-center gap-4 w-full max-w-md mb-2.5">
+        {/* 3. HERO FOOTER: BUILT BY + VIEW MORE */}
+        <div className="w-full max-w-4xl mx-auto flex flex-col items-center z-20 pb-2 gap-3">
+          <div className="flex items-center justify-center gap-4 w-full max-w-md">
             <div
               className="h-[1px] flex-1"
               style={{
@@ -322,7 +293,7 @@ export default function LandingPage({ onLaunch, onNavigate }) {
               }}
             />
             <span className="text-[11px] tracking-[0.35em] text-slate-300 uppercase font-mono font-semibold">
-              CREATED BY
+              BUILT BY
             </span>
             <div
               className="h-[1px] flex-1"
@@ -333,57 +304,55 @@ export default function LandingPage({ onLaunch, onNavigate }) {
             />
           </div>
 
-          <div className="text-[11px] sm:text-xs tracking-[0.18em] sm:tracking-[0.22em] text-slate-300 uppercase font-mono font-medium flex flex-wrap justify-center items-center gap-x-3 gap-y-1">
-            <span className="text-cyan-300">{CREATOR_PROFILE.name.toUpperCase()}</span>
-            <span className="text-slate-600">•</span>
-            <span className="text-slate-400">
-              SUPERVISED BY {SUPERVISOR_PROFILE.compactName.toUpperCase()} (IEHE BHOPAL)
+          <div className="text-[11px] sm:text-xs tracking-[0.25em] text-slate-300 uppercase font-mono font-medium">
+            <span className="hover:text-cyan-300 transition-colors">
+              {CREATOR_PROFILE.name.toUpperCase()}
             </span>
           </div>
-        </footer>
-      </div>
 
-      {/* ───────────────────────────────────────────────────────────── */}
-      {/* EXPANDABLE DETAILS ("VIEW MORE" SECTION)                      */}
-      {/* ───────────────────────────────────────────────────────────── */}
-      {showMore && (
-        <div
-          id="landing-details-drawer"
-          ref={detailsRef}
-          className="relative z-10 border-t border-white/10 bg-[#02040a] text-[#e2e8f0] font-sans"
-        >
-          {/* Overview */}
-          <section id="overview" className="border-b border-white/10 bg-white/[0.015] py-14">
-            <div className="mx-auto grid max-w-6xl gap-8 px-4 sm:px-6 lg:grid-cols-12">
-              <div className="lg:col-span-5">
-                <p className="font-mono text-xs uppercase tracking-[0.2em] text-cyan-400">
-                  01 / Project Overview
-                </p>
-                <h2 className="mt-2 text-2xl font-bold text-white sm:text-3xl">
-                  From Classical Mechanics to Reproducible Numerical Experiments
-                </h2>
-              </div>
-              <div className="space-y-4 text-sm leading-relaxed text-slate-300 lg:col-span-7 sm:text-base">
-                <p>
-                  Unlike the integrable two-body Kepler problem, three mutually gravitating masses
-                  generally admit no closed-form analytical solution. Small perturbations in initial
-                  positions or velocities can grow exponentially, leading to close encounters,
-                  ejections, or sensitive chaotic scattering.
-                </p>
-                <p>
-                  Three-Body Dynamics provides a dedicated browser-based environment to explore
-                  iconic solutions—including the Chenciner–Montgomery Figure-8 orbit, Lagrange
-                  equilateral configurations, restricted three-body regimes, and a Sun–Earth–Jupiter
-                  real-unit preset—while keeping numerical errors, softening assumptions, and
-                  conservation diagnostics explicitly visible.
-                </p>
-              </div>
+          <button
+            type="button"
+            onClick={handleToggleDetails}
+            aria-expanded={showDetails}
+            className="mt-1 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-[11px] tracking-[0.2em] uppercase text-slate-300 transition hover:border-cyan-400/50 hover:text-cyan-200 cursor-pointer"
+          >
+            <span>{showDetails ? 'Hide Details' : 'View More'}</span>
+            <span aria-hidden="true">{showDetails ? '↑' : '↓'}</span>
+          </button>
+        </div>
+      </section>
+
+      {/* Expandable Project Details, Science, Attribution, Knowledge Links & FAQ */}
+      {showDetails && (
+        <div ref={detailsRef} className="relative z-10 bg-[#02040a] text-left font-sans border-t border-white/10">
+          <section id="overview" className="mx-auto grid max-w-6xl gap-8 px-4 py-14 sm:px-6 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <p className="font-mono text-xs uppercase tracking-[0.2em] text-cyan-400">
+                01 / Project Overview
+              </p>
+              <h2 className="mt-2 text-2xl font-bold text-white sm:text-3xl">
+                From Classical Mechanics to Reproducible Numerical Experiments
+              </h2>
+            </div>
+            <div className="space-y-4 text-sm leading-relaxed text-slate-300 lg:col-span-7 sm:text-base">
+              <p>
+                Unlike the integrable two-body Kepler problem, three mutually gravitating masses
+                generally admit no closed-form analytical solution. Small perturbations in initial
+                positions or velocities can grow exponentially, leading to close encounters,
+                ejections, or sensitive chaotic scattering.
+              </p>
+              <p>
+                Three-Body Dynamics provides a dedicated browser-based environment to explore iconic
+                solutions—including the Chenciner–Montgomery Figure-8 orbit, Lagrange equilateral
+                configurations, restricted three-body regimes, and a Sun–Earth–Jupiter real-unit
+                preset—while keeping numerical errors, softening assumptions, and conservation
+                diagnostics explicitly visible.
+              </p>
             </div>
           </section>
 
-          {/* Features */}
-          <section id="features" className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
-            <div className="mb-8 max-w-2xl">
+          <section id="features" className="mx-auto max-w-6xl border-t border-white/10 px-4 py-16 sm:px-6">
+            <div className="mb-10 max-w-2xl">
               <p className="font-mono text-xs uppercase tracking-[0.2em] text-cyan-400">
                 02 / Capabilities
               </p>
@@ -408,8 +377,7 @@ export default function LandingPage({ onLaunch, onNavigate }) {
             </div>
           </section>
 
-          {/* Scientific Foundations */}
-          <section id="science" className="border-t border-white/10 bg-white/[0.015] py-14">
+          <section id="science" className="border-t border-white/10 bg-white/[0.015] py-16">
             <div className="mx-auto max-w-6xl px-4 sm:px-6">
               <div className="mb-8 max-w-2xl">
                 <p className="font-mono text-xs uppercase tracking-[0.2em] text-cyan-400">
@@ -445,13 +413,12 @@ export default function LandingPage({ onLaunch, onNavigate }) {
                       energy E, linear momentum P, angular momentum L, and center-of-mass R_CM.
                     </li>
                     <li>
-                      <strong className="text-white">CR3BP validation:</strong> Jacobi constant
-                      C_J is reported only when restricted mass-ratio and circular-primary
-                      assumptions hold.
+                      <strong className="text-white">CR3BP validation:</strong> Jacobi constant C_J
+                      is reported only when restricted mass-ratio and circular-primary assumptions hold.
                     </li>
                     <li>
-                      <strong className="text-white">Scope clarity:</strong> Solar System presets
-                      are three-body subsets initialized from JPL epoch data, not full planetary
+                      <strong className="text-white">Scope clarity:</strong> Solar System presets are
+                      three-body subsets initialized from JPL epoch data, not full planetary
                       ephemerides.
                     </li>
                   </ul>
@@ -460,9 +427,8 @@ export default function LandingPage({ onLaunch, onNavigate }) {
             </div>
           </section>
 
-          {/* Creator & Academic Supervision */}
-          <section id="creator" className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
-            <div className="mb-8 max-w-2xl">
+          <section id="creator" className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+            <div className="mb-10 max-w-2xl">
               <p className="font-mono text-xs uppercase tracking-[0.2em] text-cyan-400">
                 04 / Attribution & Supervision
               </p>
@@ -552,40 +518,51 @@ export default function LandingPage({ onLaunch, onNavigate }) {
             </div>
           </section>
 
-          {/* Documentation & Knowledge Centre */}
-          <section id="docs" className="border-t border-white/10 bg-white/[0.015] py-14">
+          <section id="docs" className="border-t border-white/10 bg-white/[0.015] py-16">
             <div className="mx-auto max-w-6xl px-4 sm:px-6">
               <div className="mb-8 max-w-2xl">
                 <p className="font-mono text-xs uppercase tracking-[0.2em] text-cyan-400">
                   05 / Knowledge Centre & Documentation
                 </p>
                 <h2 className="mt-2 text-2xl font-bold text-white sm:text-3xl">
-                  Physics Guides, Validation & Technical Reports
+                  Guides, Validation & Source Code
                 </h2>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
-                {DOC_LINKS.map((doc) => (
-                  <a
-                    key={doc.title}
-                    href={doc.href}
-                    onClick={doc.internal ? (e) => handleRouteClick(e, doc.href) : undefined}
-                    target={doc.internal ? undefined : '_blank'}
-                    rel={doc.internal ? undefined : 'noopener noreferrer'}
-                    className="group rounded-xl border border-white/10 bg-[#050a14] p-5 transition hover:border-cyan-400/40"
-                  >
-                    <h3 className="text-base font-semibold text-white group-hover:text-cyan-300">
-                      {doc.title} →
-                    </h3>
-                    <p className="mt-1.5 text-sm text-slate-400">{doc.subtitle}</p>
-                  </a>
-                ))}
+                {DOC_LINKS.map((doc) =>
+                  doc.path ? (
+                    <a
+                      key={doc.title}
+                      href={doc.path}
+                      onClick={(e) => handleRouteClick(e, doc.path)}
+                      className="group rounded-xl border border-white/10 bg-[#050a14] p-5 transition hover:border-cyan-400/40"
+                    >
+                      <h3 className="text-base font-semibold text-white group-hover:text-cyan-300">
+                        {doc.title} →
+                      </h3>
+                      <p className="mt-1.5 text-sm text-slate-400">{doc.subtitle}</p>
+                    </a>
+                  ) : (
+                    <a
+                      key={doc.title}
+                      href={doc.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group rounded-xl border border-white/10 bg-[#050a14] p-5 transition hover:border-cyan-400/40"
+                    >
+                      <h3 className="text-base font-semibold text-white group-hover:text-cyan-300">
+                        {doc.title} →
+                      </h3>
+                      <p className="mt-1.5 text-sm text-slate-400">{doc.subtitle}</p>
+                    </a>
+                  )
+                )}
               </div>
             </div>
           </section>
 
-          {/* FAQ */}
-          <section id="faq" className="mx-auto max-w-4xl px-4 py-14 sm:px-6">
+          <section id="faq" className="mx-auto max-w-4xl px-4 py-16 sm:px-6">
             <div className="mb-8">
               <p className="font-mono text-xs uppercase tracking-[0.2em] text-cyan-400">
                 06 / Frequently Asked Questions
@@ -615,16 +592,15 @@ export default function LandingPage({ onLaunch, onNavigate }) {
             </div>
           </section>
 
-          {/* Detailed Footer */}
-          <footer className="border-t border-white/10 bg-[#02040a] py-8 text-xs text-slate-400">
+          <footer className="border-t border-white/10 bg-[#02040a] py-10 text-xs text-slate-400">
             <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
               <div className="space-y-1">
                 <p className="font-medium text-slate-200">
                   © {year} {CREATOR_PROFILE.name}. Three-Body Dynamics.
                 </p>
-                <p className="text-[11px] text-slate-500">
-                  Built with React, Three.js, Vite, and open-source scientific libraries under their
-                  respective licenses.
+                <p>
+                  Academic Project supervised by {SUPERVISOR_PROFILE.name},{' '}
+                  {SUPERVISOR_PROFILE.institution}.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-4">
@@ -652,13 +628,6 @@ export default function LandingPage({ onLaunch, onNavigate }) {
                 >
                   User Guide
                 </a>
-                <button
-                  type="button"
-                  onClick={() => setShowMore(false)}
-                  className="text-slate-300 hover:text-cyan-300 cursor-pointer"
-                >
-                  Hide Details ↑
-                </button>
               </div>
             </div>
           </footer>
