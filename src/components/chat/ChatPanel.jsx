@@ -89,7 +89,7 @@ export function ChatPanel({
   const speech = useSpeechOutput();
   const agent = useAgentControl({
     adapter: agentAdapter,
-    onFallbackToLlm: (text, meta) => sendMessage(text, { actionContext: meta?.actionSummary || '' }),
+    onFallbackToLlm: (text) => sendMessage(text),
     onTranscriptTurn: (userText, source, replyText) => {
       appendLocalTurn?.(
         userText,
@@ -154,21 +154,9 @@ export function ChatPanel({
     if (!text || loading) return;
     if (agentAdapter) {
       setInput('');
-      const res = await agent.submitCommand(text, {
-        source: 'text',
-        speak: Boolean(agent.voiceState?.active),
-        deferFallback: true,
-      });
-      if (res && res.status === 'delegated_llm') {
-        sendMessage(res.text || text);
-      } else if (res && res.status !== 'empty') {
-        const added = await appendLocalTurn?.(text, res.summary || 'Done.', 'jarvis-control');
-        if (res.followUpQuestion) {
-          sendMessage(res.followUpQuestion, {
-            prependMessages: Array.isArray(added) ? added : [],
-            actionContext: res.summary || '',
-          });
-        }
+      const res = await agent.submitCommand(text, { source: 'text', speak: Boolean(agent.voiceState?.active) });
+      if (res && res.status !== 'delegated_llm' && res.status !== 'empty') {
+        appendLocalTurn?.(text, res.summary || 'Done.', 'jarvis-control');
       }
       setTimeout(() => inputRef.current?.focus(), 0);
       return;
@@ -253,8 +241,8 @@ export function ChatPanel({
             aria-label="Toggle JARVIS voice control"
             aria-pressed={jarvisOpen}
             className={`px-2 py-1 text-[10px] rounded border font-mono transition-colors ${jarvisOpen || agent.voiceState?.active
-                ? 'border-cyan-400/70 text-cyan-200 bg-cyan-500/15'
-                : 'border-[#2A2A34] text-[#B8B8C4] hover:text-white hover:border-cyan-400/50'
+              ? 'border-cyan-400/70 text-cyan-200 bg-cyan-500/15'
+              : 'border-[#2A2A34] text-[#B8B8C4] hover:text-white hover:border-cyan-400/50'
               }`}
           >
             JARVIS
@@ -275,8 +263,8 @@ export function ChatPanel({
             aria-label="Toggle temporary chat"
             aria-pressed={temporaryChat}
             className={`px-1.5 py-1 text-[10px] rounded border font-mono transition-colors ${temporaryChat
-                ? 'border-amber-400/50 text-amber-300 bg-amber-500/10'
-                : 'border-transparent text-[#8E8E99] hover:text-white'
+              ? 'border-amber-400/50 text-amber-300 bg-amber-500/10'
+              : 'border-transparent text-[#8E8E99] hover:text-white'
               }`}
           >
             ◌
@@ -384,8 +372,8 @@ export function ChatPanel({
                   type="button"
                   onClick={() => setResponseStyle(st.id)}
                   className={`px-2 py-0.5 text-[10px] rounded border ${responseStyle === st.id
-                      ? 'border-[#C7A46A]/60 bg-[#C7A46A]/15 text-white'
-                      : 'border-[#2A2A34] text-[#9A9AA6] hover:text-white'
+                    ? 'border-[#C7A46A]/60 bg-[#C7A46A]/15 text-white'
+                    : 'border-[#2A2A34] text-[#9A9AA6] hover:text-white'
                     }`}
                 >
                   {st.label}
@@ -503,8 +491,8 @@ export function ChatPanel({
                 <div
                   key={c.id}
                   className={`flex items-center justify-between gap-1.5 px-2 py-1.5 rounded border text-[11px] ${c.id === activeConv.id
-                      ? 'border-[#C7A46A]/50 bg-[#C7A46A]/10 text-white'
-                      : 'border-[#22222B] bg-[#0C0C0F] text-[#B8B8C4] hover:border-[#353544]'
+                    ? 'border-[#C7A46A]/50 bg-[#C7A46A]/10 text-white'
+                    : 'border-[#22222B] bg-[#0C0C0F] text-[#B8B8C4] hover:border-[#353544]'
                     }`}
                 >
                   {renamingId === c.id ? (
@@ -743,8 +731,8 @@ export function ChatPanel({
             type="button"
             onClick={() => setIncludeContext((v) => !v)}
             className={`px-2 py-0.5 rounded border font-mono transition-colors ${includeContext
-                ? 'border-cyan-400/40 bg-cyan-400/10 text-cyan-200'
-                : 'border-[#2A2A34] text-[#8E8E99]'
+              ? 'border-cyan-400/40 bg-cyan-400/10 text-cyan-200'
+              : 'border-[#2A2A34] text-[#8E8E99]'
               }`}
           >
             {includeContext ? `● Live context (t=${simTimeLabel})` : '○ Context OFF'}

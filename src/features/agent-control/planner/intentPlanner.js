@@ -17,6 +17,7 @@ import {
 } from './entityResolver.js';
 import { validateToolCall, getTool } from '../tools/toolRegistry.js';
 import { findUiElement } from '../adapters/uiMap.js';
+import { normalizeMultilingualCommand } from '../language/hinglishNormalizer.js';
 
 const STRIP_CTRL_RE = /[\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2060-\u206F]/g;
 
@@ -588,19 +589,26 @@ function parseSingleClause(clauseRaw, ctx) {
  * Plan a finalized user utterance against the current app state snapshot.
  */
 export function planUtterance(rawText, { snapshot = null, hasPendingConfirmation = false, memory = {} } = {}) {
-  const cleaned = stripWakeWord(sanitizeUtterance(rawText));
-  if (!cleaned) {
+  const rawCleaned = stripWakeWord(sanitizeUtterance(rawText));
+  if (!rawCleaned) {
     return { intent: 'empty', steps: [], notes: [] };
   }
 
-  // Prompt injection defense
-  if (isPromptInjectionAttempt(cleaned)) {
+  // Prompt injection defense (check raw input before normalization)
+  if (isPromptInjectionAttempt(rawCleaned)) {
     return {
       intent: 'rejected',
       reason: 'Input contains disallowed instruction-override or script-like patterns and was ignored.',
       steps: [],
       notes: [],
     };
+  }
+
+  // Normalize Hindi (Devanagari), Romanised Hindi, and Hinglish phrasing while preserving tech terms
+  const normResult = normalizeMultilingualCommand(rawCleaned);
+  const cleaned = stripWakeWord(normResult.normalized || rawCleaned);
+  if (!cleaned) {
+    return { intent: 'empty', steps: [], notes: [] };
   }
 
   const lower = cleaned.toLowerCase();

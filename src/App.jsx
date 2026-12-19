@@ -52,6 +52,7 @@ import { WebglErrorModal } from './components/overlay/WebglErrorModal.jsx';
 import { WarningNotificationManager } from './components/hud/WarningNotificationManager.jsx';
 import { createAppAdapter } from './features/agent-control/adapters/appAdapter.js';
 import { HighlightOverlay } from './features/agent-control/components/HighlightOverlay.jsx';
+import { StandaloneJarvisDock } from './features/agent-control/components/StandaloneJarvisDock.jsx';
 
 function makeInitialSimState(presetKey = 'solarSystem') {
   const preset = PRESETS[presetKey]();
@@ -1237,12 +1238,14 @@ export default function App({ initialEntered = false } = {}) {
         </Suspense>
       )}
 
+      {/* Standalone Project JARVIS Voice Control (persistent sibling, independent of ChatPanel) */}
+      <StandaloneJarvisDock adapter={agentAdapterRef.current} />
+
       {/* AI Physics Chat Panel (Lazy-Loaded) */}
       {chatOpen && (
         <Suspense fallback={null}>
           <ChatPanel
             assistant={assistant}
-            agentAdapter={agentAdapterRef.current}
             onClose={() => {
               setChatOpen(false);
               assistant.stopNarrate();

@@ -49,7 +49,10 @@ function loadSettings() {
       sttModelId: ALLOWED_STT_MODEL_IDS.has(parsed?.sttModelId)
         ? parsed.sttModelId
         : DEFAULT_STT_MODEL_ID,
-      sttLang: parsed?.sttLang === 'en-US' || parsed?.sttLang === 'en-GB' ? parsed.sttLang : 'en-IN',
+      sttLang:
+        parsed?.sttLang === 'en-US' || parsed?.sttLang === 'en-GB' || parsed?.sttLang === 'hi-IN'
+          ? parsed.sttLang
+          : 'en-IN',
     };
   } catch (_e) {
     return { ...DEFAULT_SETTINGS };
@@ -152,7 +155,12 @@ export const speechManager = {
     if (patch.sttModelId !== undefined && ALLOWED_STT_MODEL_IDS.has(patch.sttModelId)) {
       next.sttModelId = patch.sttModelId;
     }
-    if (patch.sttLang === 'en-IN' || patch.sttLang === 'en-GB' || patch.sttLang === 'en-US') {
+    if (
+      patch.sttLang === 'en-IN' ||
+      patch.sttLang === 'en-GB' ||
+      patch.sttLang === 'en-US' ||
+      patch.sttLang === 'hi-IN'
+    ) {
       next.sttLang = patch.sttLang;
     }
     settings = next;

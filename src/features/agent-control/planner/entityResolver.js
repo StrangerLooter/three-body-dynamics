@@ -90,6 +90,14 @@ const WORD_NUMBERS = Object.freeze({
   quarter: 0.25,
   twice: 2,
   double: 2,
+  // Hindi / Hinglish spoken numbers (safe unambiguous forms)
+  ek: 1,
+  do: 2,
+  teen: 3,
+  char: 4,
+  paanch: 5,
+  aadha: 0.5,
+  dugna: 2,
 });
 
 function parseMantissaOrWords(raw) {
