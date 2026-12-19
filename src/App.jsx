@@ -27,6 +27,7 @@ import {
   downloadTextFile,
   captureCanvasScreenshot,
 } from './services/exportService.js';
+import { encodeSimulationToUrl, decodeSimulationFromHash } from './services/shareUrlService.js';
 import { useThreeSimulation } from './hooks/useThreeSimulation.js';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts.js';
 
@@ -705,6 +706,50 @@ export default function App({ initialEntered = false } = {}) {
     }
   };
 
+  const handleCopyShareUrl = () => {
+    try {
+      const url = encodeSimulationToUrl(simRef.current, `${window.location.origin}/app`);
+      window.history.replaceState({}, '', `${window.location.pathname}${new URL(url).hash}`);
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(url).catch(() => {});
+      }
+    } catch (err) {
+      window.alert(`Could not build share URL: ${err.message}`);
+    }
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.location.hash.startsWith('#sim=')) return;
+    const decoded = decodeSimulationFromHash(window.location.hash);
+    if (!decoded) return;
+    const s = simRef.current;
+    s.running = false;
+    s.simAccum = 0;
+    s.masses = [...decoded.masses];
+    s.G = decoded.G;
+    s.softeningSq = decoded.softeningSq;
+    s.integrator = decoded.integrator;
+    s.dt = decoded.dt;
+    s.adaptiveOn = decoded.adaptiveOn;
+    s.initialState = JSON.parse(JSON.stringify(decoded.state));
+    s.state = JSON.parse(JSON.stringify(decoded.state));
+    s.simTime = 0;
+    s.initialEnergy = computeEnergy(s.initialState, s.masses, s.G, s.softeningSq).total;
+    sysBRef.current = null;
+    s.chaosOn = false;
+    clearTrails();
+    clearHistoryArrays();
+    setUi((p) => ({
+      ...p,
+      running: false,
+      simTime: 0,
+      integrator: s.integrator,
+      masses: [...s.masses],
+      adaptiveOn: s.adaptiveOn,
+      chaosOn: false,
+    }));
+  }, []);
+
   // Wire narrow simulator command interface for Physics Copilot
   commandActionsRef.current = {
     play: () => {
@@ -970,6 +1015,7 @@ export default function App({ initialEntered = false } = {}) {
           simState={simRef.current}
           onExportCSV={handleExportCSV}
           onExportJSON={handleExportJSON}
+          onCopyShareUrl={handleCopyShareUrl}
           onImportJSON={handleImportJSON}
           onClose={() => setUi((p) => ({ ...p, analysisOpen: false }))}
         />

@@ -35,10 +35,12 @@ export function AnalysisDrawer({
   simState,
   onExportCSV,
   onExportJSON,
+  onCopyShareUrl,
   onImportJSON,
   onClose,
 }) {
   const fileInputRef = React.useRef(null);
+  const [linkCopied, setLinkCopied] = useState(false);
   const [mleResult, setMleResult] = useState(null);
   const [sweepResult, setSweepResult] = useState(null);
   const [sweepSeed, setSweepSeed] = useState(1337);
@@ -141,6 +143,19 @@ export function AnalysisDrawer({
           >
             JSON
           </button>
+          {onCopyShareUrl && (
+            <button
+              onClick={() => {
+                onCopyShareUrl();
+                setLinkCopied(true);
+                setTimeout(() => setLinkCopied(false), 1800);
+              }}
+              title="Copy shareable experiment URL"
+              className="px-2 py-0.5 border border-white/15 text-slate-300 hover:text-cyan-300 hover:border-cyan-400/40 text-[10px] tracking-wide"
+            >
+              {linkCopied ? 'COPIED' : 'LINK'}
+            </button>
+          )}
           {onImportJSON && (
             <>
               <input
