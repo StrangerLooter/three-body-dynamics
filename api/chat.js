@@ -7,8 +7,17 @@ import { validateChatRequest, REQUEST_LIMITS } from '../server/assistant/request
 import { checkRateLimit, getClientIp } from '../server/assistant/rateLimiter.js';
 
 export default async function handler(req, res) {
+  const requestId = `req_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+
   if (req.method !== 'POST') {
-    return res.status(405).json({ error: { code: 'INVALID_REQUEST', userMessage: 'Method not allowed.' } });
+    return res.status(405).json({ error: { code: 'INVALID_REQUEST', userMessage: 'Method not allowed.', requestId } });
+  }
+
+  const ct = String(req.headers?.['content-type'] || '').toLowerCase();
+  if (!ct.includes('application/json')) {
+    return res.status(415).json({ error: { code: 'INVALID_REQUEST', userMessage: 'Content-Type must be application/json.', requestId } });
   }
 
   const apiKey = (process.env.GROQ_API_KEY || '').trim();

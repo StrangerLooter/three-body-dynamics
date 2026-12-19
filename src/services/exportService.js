@@ -1,18 +1,33 @@
 import { EXPORT_KEYS } from '../constants/exportKeys.js';
 import { computeCharacteristicScales } from '../physics/units.js';
 
+export const MAX_EXPERIMENT_IMPORT_BYTES = 2 * 1024 * 1024; // 2 MB cap
+export const MAX_HISTORY_ROWS = 50000;
+
+/**
+ * Neutralize spreadsheet formula-injection on untrusted string cells
+ * while preserving legitimate numeric telemetry (including negative numbers).
+ */
+export function sanitizeCsvCell(val) {
+  if (val === undefined || val === null) return '';
+  if (typeof val === 'number') {
+    return Number.isFinite(val) ? val : '';
+  }
+  let str = String(val);
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
 export function buildExportCSV(H = {}) {
   const n = H?.t ? H.t.length : 0;
   const lines = [EXPORT_KEYS.join(',')];
   for (let i = 0; i < n; i++) {
-    lines.push(
-      EXPORT_KEYS.map((k) => {
-        const val = H[k]?.[i];
-        if (val === undefined || val === null) return '';
-        if (typeof val === 'number' && !Number.isFinite(val)) return '';
-        return val;
-      }).join(',')
-    );
+    lines.push(EXPORT_KEYS.map((k) => sanitizeCsvCell(H[k]?.[i])).join(','));
   }
   return lines.join('\n');
 }
@@ -103,10 +118,22 @@ export function parseAndValidateExperimentJSON(jsonText) {
   if (typeof jsonText !== 'string' || !jsonText.trim()) {
     throw new Error('Empty experiment JSON');
   }
-  const parsed = JSON.parse(jsonText);
+  if (jsonText.length > MAX_EXPERIMENT_IMPORT_BYTES) {
+    throw new Error('Experiment JSON exceeds 2 MB size limit');
+  }
+  const parsed = JSON.parse(jsonText, (key, value) => {
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+      return undefined;
+    }
+    return value;
+  });
 
   if (Array.isArray(parsed)) {
-    return { kind: 'legacy-history', history: parsed };
+    if (parsed.length > MAX_HISTORY_ROWS) {
+      throw new Error(`Legacy history exceeds ${MAX_HISTORY_ROWS} row limit`);
+    }
+    const cleanRows = parsed.filter((r) => r && typeof r === 'object' && !Array.isArray(r));
+    return { kind: 'legacy-history', history: cleanRows };
   }
 
   if (!parsed || typeof parsed !== 'object') {
@@ -114,6 +141,9 @@ export function parseAndValidateExperimentJSON(jsonText) {
   }
   if (!parsed.schemaVersion || !parsed.config || !parsed.initialState) {
     throw new Error('Missing required experiment fields (schemaVersion, config, initialState)');
+  }
+  if (Array.isArray(parsed.history) && parsed.history.length > MAX_HISTORY_ROWS) {
+    throw new Error(`Experiment history exceeds ${MAX_HISTORY_ROWS} row limit`);
   }
   const { masses } = parsed.config;
   const { pos, vel } = parsed.initialState;

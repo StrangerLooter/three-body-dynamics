@@ -16,4 +16,5 @@
   - Assemble system instructions strictly server-side from trusted `assistantModes` + `systemInstructions` (never trust client system prompts).
 - **Rate Limiting:** Per-IP sliding-window rate limiter (`20 req / 60s`) with `429` + `Retry-After` header (documented as best-effort per-instance in serverless without external Redis).
 - **XSS & Output Safety:** Keep KaTeX `trust: false`, never use `dangerouslySetInnerHTML` on raw model text, sanitize link protocols (`https:` / `http:` only; reject `javascript:` / `data:`), and validate JSON imports by schema and size (`<= 2 MB`).
-- **Tool Permission Boundary:** High-impact mutations (`load_simulation_preset`, `reset_simulation`, `set_mass`) require explicit user confirmation in UI before execution; model prose never mutates state.
+## 3. Cross-Reference & Hardening Status
+See [SECURITY_AUDIT_BASELINE.md](./SECURITY_AUDIT_BASELINE.md) and [SECURITY_VERIFICATION_REPORT.md](./SECURITY_VERIFICATION_REPORT.md) for the full-stack audit. All AI gateway routes enforce `application/json`, `Cache-Control: no-store`, `x-vercel-forwarded-for` rate limiting, model/role allowlists, and `requestId` correlation.

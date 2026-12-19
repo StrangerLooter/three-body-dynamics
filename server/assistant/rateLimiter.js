@@ -9,6 +9,11 @@ const MAX_REQUESTS_PER_WINDOW = 20;
 const buckets = new Map();
 
 export function getClientIp(req) {
+  // Prefer Vercel's edge-verified header before falling back to generic x-forwarded-for
+  const vercelIp = req.headers?.['x-vercel-forwarded-for'];
+  if (typeof vercelIp === 'string' && vercelIp.trim()) {
+    return vercelIp.split(',')[0].trim();
+  }
   const fwd = req.headers?.['x-forwarded-for'];
   if (typeof fwd === 'string' && fwd.trim()) {
     return fwd.split(',')[0].trim();
