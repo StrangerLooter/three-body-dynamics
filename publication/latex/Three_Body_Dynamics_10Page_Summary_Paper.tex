@@ -1,0 +1,194 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts,bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue,citecolor=blue}
+
+\title{A Reproducible Web-Based Three-Body Dynamics Laboratory: Newtonian Simulation, Numerical Validation, and Governed AI-Assisted Interaction}
+\author{Ram Vishwakarma\\
+\small B.Sc. Physics Student, Institute for Excellence in Higher Education (IEHE), Bhopal, India\\
+\small Academic Supervision: Dr.~Benoy Kumar Sinha, Professor, Dept.~of Physics \& Electronics, IEHE Bhopal\\
+\small \textit{Email/ORCID and supervisor role pending confirmation — see AUTHOR\_METADATA\_TO\_CONFIRM.md}}
+\date{December 20, 2026 \quad|\quad Repository Snapshot: \texttt{1a7caff} (\texttt{main})}
+
+\begin{document}
+\maketitle
+\section{A Reproducible Web-Based Three-Body Dynamics Laboratory: Newtonian Simulation, Numerical Validation, and Governed AI-Assisted Interaction}
+
+\textbf{Ram Vishwakarma} (Project Creator \& Lead Developer) — B.Sc. Physics Student, Institute for Excellence in Higher Education (IEHE), Bhopal, Madhya Pradesh, India.
+\textbf{Academic Supervision:} Dr. Benoy Kumar Sinha, Professor, Department of Physics \& Electronics, IEHE Bhopal \textit{(supervisor acknowledgement vs. co-authorship pending explicit confirmation)}.
+\textbf{Snapshot:} \texttt{https://github.com/StrangerLooter/three-body-dynamics} @ \texttt{1a7caff} (\texttt{main}) | \textbf{Date:} December 20, 2026 | \textbf{Edition:} v2 Preprint Draft (Not Peer-Reviewed)
+
+\begin{quote}\itshape \textbf{Abstract.} \textit{Three-Body Dynamics} is a browser-based computational-physics laboratory that simulates classical Newtonian three-body gravitation with optional Plummer softening (\texttt{softeningSq = eps^2}), integrates motion in a dedicated Web Worker using six pure-function schemes (Euler, Velocity Verlet, RK4, Yoshida4, step-doubling, DOPRI45), and pairs interactive 3D visualization with real-time conservation diagnostics, CR3BP/Lagrange analysis, variational Lyapunov estimation, SHA-256 deterministic datasets, and a governed 70-tool AI/voice layer (Project JARVIS). On analytical circular Kepler refinement (\texttt{T = 0.8}), observed convergence orders match theory (\texttt{0.964} Euler, \texttt{2.000} Verlet, \texttt{4.025} RK4, \texttt{4.000} Yoshida4), with symplectic defects near \texttt{1e-11} for Verlet/Yoshida4 vs. \texttt{1.4e-5} for RK4. Equivalent dimensional (\texttt{Msun, AU, yr}) and nondimensional (\texttt{G = 1}) Sun–Earth–Jupiter propagations agree to \texttt{3.00e-15 AU} over 50 Yoshida4 steps. At commit \texttt{1a7caff}, \texttt{22/22} Node suites, \texttt{15/15} Python \texttt{pytest} checks, and \texttt{12/12} Playwright E2E tests passed, and lazy loading reduced \texttt{ChatPanel-*.js} by \texttt{40.80 kB} raw while keeping \texttt{/} at \texttt{57.69 kB}. Exploratory extensions are reported honestly: pure-NumPy ML baselines lose to \texttt{constant-velocity-v1} and \texttt{classical-rk4-ref}; the heuristic adaptive-step seeder records \texttt{speedupMeasured: false}; the classical 1–4 qubit quantum demo claims zero quantum advantage; and JARVIS synthetic dispatch (\texttt{0.2771 ms/cmd}) does not measure spoken microphone latency.\end{quote}
+
+\textbf{Keywords:} three-body problem; Newtonian gravity; symplectic integrators; numerical validation; work–precision; chaos diagnostics; reproducible scientific software.
+
+\hrule\medskip
+
+\subsection{1. Introduction \& Related Software}
+
+The general classical three-body problem admits no closed-form elementary solution and exhibits sensitive dependence on initial conditions and close-encounter singularities (Poincaré, 1890; Valtonen \& Karttunen, 2006). Unlike many visual WebGL demos that hide timesteps or conflate potential reliefs with General Relativistic curvature, \textit{Three-Body Dynamics} pairs browser-native interactivity with explicit numerical diagnostics and transparent model boundaries.
+
+\begin{verbatim}
+| Software | Runtime | Integrators | Strengths & Honest Trade-Off |
+|---|---|---|---|
+| **REBOUND** (Rein & Liu, 2012) | C / Python | IAS15, WHFast, Mercurius | Research gold standard; requires local setup |
+| **SciPy `solve_ivp`** | Python | RK45, DOP853, Radau | Mature ODEs; no 3D N-body UI or symplectic composition |
+| **Typical WebGL Demos** | Browser | Euler / unverified RK4 | Visually appealing; often omit `dt`, invariants & scope |
+| **Three-Body Dynamics (v2)** | Browser + tests | Euler, Verlet, RK4, Yoshida4, SD, DOPRI45 | Zero-install UI, invariants, Validation Lab, JARVIS; **not** a REBOUND replacement |
+\end{verbatim}
+
+\subsection{2. Physical Model, Hamiltonian \& CR3BP Validity}
+
+The physics core (\texttt{src/physics/gravity.js}, \texttt{conservation.js}) models three point masses with optional Plummer softening (\texttt{softeningSq} $= \varepsilon^2$, never confused with $\varepsilon$):
+
+\begin{equation}
+  \ddot{\mathbf{r}}_i = G \sum_{j \neq i} m_j \frac{\mathbf{r}_j - \mathbf{r}_i}{\left(|\mathbf{r}_j - \mathbf{r}_i|^2 + \varepsilon^2\right)^{3/2}}
+\end{equation}
+
+\begin{equation}
+  H(\mathbf{q}, \mathbf{p}) = \sum_{i=1}^{3} \frac{|\mathbf{p}_i|^2}{2m_i} - G \sum_{1 \le i < j \le 3} \frac{m_i m_j}{\sqrt{|\mathbf{q}_j - \mathbf{q}_i|^2 + \varepsilon^2}}, \qquad \delta E(t) = \frac{|E(t) - E(0)|}{\max(|E(0)|,\, E_{\mathrm{scale}})}
+\end{equation}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{../figures/fig01_plummer_softening.png}
+\caption{Figure 1: Analytical Plummer softening comparison: (a) force magnitude (log scale) and (b) potential profile for eps in {0, 0.05, 0.15, 0.30}.}
+\end{figure}
+
+In the CR3BP rotating barycentric frame ($\mu = m_2/(m_1+m_2)$), the Jacobi constant $C_J = 2\Omega(x,y,z) - (\dot{x}^2 + \dot{y}^2 + \dot{z}^2)$ is conserved only when primaries orbit circularly and $m_3 \ll m_1 + m_2$; otherwise the UI labels \texttt{JACOBI C\_J (EST.)}. Linear stability of $L_4, L_5$ requires $\mu < \mu_{\mathrm{Routh}} = \frac{1}{2}(1 - \sqrt{23/27}) \approx 0.03852$. SpaceGrid visualizes bounded scalar Newtonian potential relief (not GR curvature), and Web Audio is procedural telemetry sonification (not gravitational waves).
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{../figures/fig04_cr3bp_potential.png}
+\caption{Figure 2: CR3BP effective potential contours Omega(x, y) at mu = 0.20 with primaries m1, m2, exact L4/L5, and Newton-solved L1-L3.}
+\end{figure}
+
+\subsection{3. Numerical Integration \& Variational Equations}
+
+All six integrators in \texttt{src/physics/integrators.js} are pure functions: Forward Euler (1), Velocity Verlet (2, symplectic), Classical RK4 (4), Yoshida4 (4, symplectic with $w_1 = (2 - 2^{1/3})^{-1} \approx 1.3512$, $w_0 = -2^{1/3}w_1 \approx -1.7024$), adaptive RK4 step-doubling, and Dormand–Prince 5(4) (\texttt{stepDOPRI45}). Fixed-step symplecticity is audited via $\|D\Phi_h^\top \mathbf{J} D\Phi_h - \mathbf{J}\|_F$. Adaptive stepping accepts when $\mathrm{err}_w < 1$ but generically breaks symplecticity.
+
+\begin{equation}
+  D\mathbf{f}(\mathbf{q}) = \left(q^2 + \varepsilon^2\right)^{-3/2}\mathbf{I}_3 - 3\left(q^2 + \varepsilon^2\right)^{-5/2}\mathbf{q}\mathbf{q}^\top, \qquad \lambda_{\mathrm{FT}}(T) = \frac{1}{T}\sum_{k=1}^{K} \ln\!\left(\frac{d_k}{d_0}\right)
+\end{equation}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{../figures/fig02_figure_eight.png}
+\caption{Figure 3: (a) Chenciner-Montgomery Figure-Eight choreography (T approx 6.3259) integrated via Yoshida4 (dt = 0.005). (b) Bounded relative energy error.}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{../figures/fig10_chaos_divergence.png}
+\caption{Figure 4: Unrenormalized twin-trajectory divergence (d0 = 1e-8) comparing Figure-Eight vs. a perturbed equal-mass triple.}
+\end{figure}
+
+\subsection{4. Verification, Convergence \& Work–Precision Results}
+
+Convergence order $p$ is computed across $h, h/2, h/4, h/8$ on the circular Kepler two-body orbit ($T = 0.8$):
+
+\begin{equation}
+  p \approx \log_2\!\left(\frac{|Q(h) - Q(h/2)|}{|Q(h/2) - Q(h/4)|}\right)
+\end{equation}
+
+\begin{verbatim}
+| Check / Integrator | Expected / Tolerance | Measured Result (`1a7caff`) | Status |
+|---|---|---|---|
+| Euler / Verlet / RK4 / Yoshida4 | $p = 1, 2, 4, 4$ | `0.964 / 2.000 / 4.025 / 4.000` | Verified |
+| Symplectic defect (V, Y4 vs RK4) | Near machine / small | `~1e-11` vs `1.4e-5` | Verified |
+| Unit scaling (`AU/Msun/yr` vs `G=1`) | Short-interval match | `3.00e-15 AU` (50 steps) | Verified |
+| Variational Jacobian vs central FD | `< 1e-8` | `< 1e-8` | Verified |
+| Poincaré cubic Hermite refinement | $O(\Delta t^4)$ | `1.60e-3 (0.08) -> 1.00e-4 (0.02)` | Verified |
+| Close-encounter DOPRI45 vs RK4 | Lower `max ΔE` | `6.64e-6` vs `4.41e-2` (~6,600x) | Verified |
+| **REBOUND cross-validation** | External C/Python | Not installed in runtime | **Gap** |
+\end{verbatim}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{../figures/fig03_convergence_and_energy.png}
+\caption{Figure 5: Circular Kepler verification: (a) log-log convergence order (T = 0.8) and (b) relative energy error over approx 9.5 orbits (dt = 0.05).}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{../figures/fig09_work_precision.png}
+\caption{Figure 6: Work-precision diagram comparing global position error vs. effective RHS force evaluations on 1 circular Kepler orbit (T = 2 pi).}
+\end{figure}
+
+The \texttt{solarSystemJPL} preset (\texttt{Sun–Jupiter–Mars}) initializes from a NASA/JPL DE441 snapshot at \texttt{J2000.0} (Park et al., 2021) and represents only a \textbf{three-body subset}, not a full Solar System ephemeris.
+
+\subsection{5. Architecture, Datasets \& Exploratory Modules}
+
+Public routes (\texttt{/}, \texttt{/learn/*}, \texttt{/science}, \texttt{/guide}) remain free of \texttt{three}, \texttt{katex}, and \texttt{.glb} preloads; \texttt{App.jsx} is lazy-loaded on \texttt{/app}, and Web Workers isolate physics, dataset generation, and optional Kokoro-82M TTS. Server-side \texttt{api/chat.js} keeps \texttt{GROQ\_API\_KEY} out of client bundles.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{../figures/fig08_architecture_diagram.png}
+\caption{Figure 7: System architecture and governance boundaries at commit 1a7caff.}
+\end{figure}
+
+\textbf{ML Baselines (\texttt{tbd-sample-reference-v1}, SHA-256 \texttt{23d27dc5...1672b}):} On 8 deterministic trajectories (\texttt{4} train, \texttt{1} val, \texttt{1} test, \texttt{1} OOD, \texttt{1} preserved singularity fixture), neither pure-NumPy model beats \texttt{constant-velocity-v1} or \texttt{classical-rk4-ref} on held-out/OOD position RMSE, and the heuristic adaptive-step seeder records \texttt{speedupMeasured: false}.
+
+\begin{verbatim}
+| Model ID | Params | Test Pos RMSE | OOD Pos RMSE | Test Max ΔE | OOD Max ΔE |
+|---|---:|---:|---:|---:|---:|
+| `classical-rk4-ref` | 0 | `1.451e-11` | `4.683e-05` | `4.519e-14` | `4.408e-02` |
+| `constant-velocity-v1` | 0 | `1.666e-03` | `3.301e-02` | `4.978e-03` | `8.307e+00` |
+| `windowed-seq-mlp-v1` | 3,442 | `3.690e-02` | `8.722e-02` | `4.250e-01` | `3.924e+00` |
+| `ridge-transition-v1` | 360 | `5.848e-02` | `2.243e+00` | `8.222e-01` | `1.133e+04` |
+\end{verbatim}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{../figures/fig05_ml_baselines.png}
+\caption{Figure 8: Phase 2 pure-NumPy ML baselines vs. classical reference solvers (log-scale position RMSE).}
+\end{figure}
+
+\textbf{Classical Quantum Demo (\texttt{src/features/quantum-lab/}):} Noise-free CPU statevector simulator (1–4 qubits) implementing a 2–3 qubit QAOA-inspired demo ($U_C(\gamma) = e^{-i\gamma C}$ compiled to \texttt{{RZ, CNOT}}): 2q optimal \texttt{'10'} prob \texttt{0.445} (\texttt{25} evals vs. \texttt{4} classical exhaustive); 3q \texttt{'101'} prob \texttt{0.086} (\texttt{25} evals vs. \texttt{8}). Flags \texttt{hardwareExecuted: false} and \texttt{quantumAdvantageClaimed: false}.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{../figures/fig06_quantum_qaoa.png}
+\caption{Figure 9: Classical CPU QAOA-inspired toy demo vs. uniform random and exact classical exhaustive search.}
+\end{figure}
+
+\subsection{6. Project JARVIS \& Master Prompt XIX Optimization}
+
+Project JARVIS (\texttt{src/features/agent-control/}) governs \textbf{70 allowlisted in-app tools} and \textbf{6 workflows} (not OS control). Master Prompt XIX (\texttt{1a7caff}) fixed TTS playback completion races (\texttt{D-1}), added \texttt{voiceEpoch} guards (\texttt{D-2}), single-flight/FIFO/timeout hardening in \texttt{ttsWorker.js} (\texttt{D-3}), and lazy-loaded four research tools (\texttt{D-5}):
+
+\begin{verbatim}
+| Metric | Phase 0 (`c6f8b6a`) | Post-MP XIX (`1a7caff`) | Delta |
+|---|---:|---:|---|
+| `npm test` / `pytest` / Playwright E2E | `21/21` / `15/15` / — | `22/22` / `15/15` / `12/12` (`26 s`) | Clean |
+| Synthetic fast-path dispatch (600 calls) | `0.3244 ms/cmd` | `0.2771 ms/cmd` | `-0.0473 ms/cmd` |
+| Entry `/` (`index-*.js`) / Lazy `ChatPanel` | `57.69 kB` / `465.42 kB` | `57.69 kB` / `424.62 kB` | **`-40.80 kB` raw** |
+| Vite production build duration | `25.98 s` | `15.44 s` | `-10.54 s` |
+\end{verbatim}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.92\linewidth]{../figures/fig07_bundle_and_jarvis.png}
+\caption{Figure 10: Master Prompt XIX optimization results: (a) entry / isolation vs. -40.80 kB lazy ChatPanel reduction; (b) synthetic dispatch latency and build time.}
+\end{figure}
+
+\textit{Caveat:} Browser \texttt{SpeechRecognition} may use vendor cloud services. \texttt{0.2771 ms/cmd} and \texttt{p50=0.21 ms / p95=0.7 ms} measure synthetic/mock dispatch — not live microphone acoustics, Indian-English STT WER, or Kokoro-82M WASM download time (\texttt{21.6 MB}).
+
+\subsection{7. Limitations, Availability \& Conclusion}
+
+\textbf{Limitations:} Newtonian gravity only (no GR, tides, radiation, or mergers); REBOUND cross-validation unexecuted; small 8-trajectory ML fixture; classical 1–4 qubit quantum demo with zero advantage; unmeasured real-mic audio hardware; no \texttt{LICENSE} file present at \texttt{1a7caff}; and pending \texttt{AGENTS.md} §3 vs. \texttt{vercel.json} \texttt{'wasm-unsafe-eval'} CSP review.
+
+\textbf{Conclusion \& Future Work:} At commit \texttt{1a7caff}, \textit{Three-Body Dynamics} provides a verified, reproducible browser-based three-body laboratory with explicit invariants and honest exploratory baselines. Next steps are offline REBOUND cross-validation, expanding \texttt{tbd-sample-reference-v1}, real-microphone STT/TTS benchmarking, licensing/CSP decisions, and completing [AUTHOR_METADATA_TO_CONFIRM.md](AUTHOR_METADATA_TO_CONFIRM.md).
+
+\textbf{Availability \& AI Disclosure:} Snapshot \texttt{1a7caff} at \texttt{https://github.com/StrangerLooter/three-body-dynamics} (demo: \texttt{https://three-body-dynamics.vercel.app/}). Companion \texttt{.tex}, BibTeX, figures, and CSV/JSON matrices reside under \texttt{publication/}. AI assistants helped audit files, script plots, and format text under human direction; AI is not listed as an author.
+
+\subsection{References}
+
+1. Benettin, G., et al. (1980). \textit{Meccanica}, 15, 9–30. 2. Chenciner, A., \& Montgomery, R. (2000). \textit{Ann. Math.}, 152(3), 881–901. 3. Dormand, J. R., \& Prince, P. J. (1980). \textit{J. Comput. Appl. Math.}, 6(1), 19–26. 4. Farhi, E., et al. (2014). \textit{arXiv:1411.4028}. 5. Hairer, E., Lubich, C., \& Wanner, G. (2006). \textit{Geometric Numerical Integration}. Springer. 6. Harris, C. R., et al. (2020). \textit{Nature}, 585, 357–362. 7. Hunter, J. D. (2007). \textit{Comput. Sci. Eng.}, 9(3), 90–95. 8. Murray, C. D., \& Dermott, S. F. (1999). \textit{Solar System Dynamics}. Cambridge. 9. Park, R. S., et al. (2021). \textit{AJ}, 161(3), 105. 10. Plummer, H. C. (1911). \textit{MNRAS}, 71, 460–470. 11. Poincaré, H. (1890). \textit{Acta Math.}, 13, 1–270. 12. Rein, H., \& Liu, S.-F. (2012). \textit{A\&A}, 537, A128. 13. Valtonen, M., \& Karttunen, H. (2006). \textit{The Three-Body Problem}. Cambridge. 14. Verlet, L. (1967). \textit{Phys. Rev.}, 159(1), 98–103. 15. Yoshida, H. (1990). \textit{Phys. Lett. A}, 150(5–7), 262–268.
+
+\end{document}

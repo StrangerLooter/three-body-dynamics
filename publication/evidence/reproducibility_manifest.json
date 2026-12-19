@@ -1,0 +1,39 @@
+{
+  "manifestVersion": "1.0.0",
+  "project": "Three-Body Dynamics",
+  "repository": "https://github.com/StrangerLooter/three-body-dynamics",
+  "branch": "main",
+  "commitSha": "1a7caff",
+  "commitMessage": "perf(jarvis): fix voice/TTS lifecycle races, add latency stats & lazy-load research tools (Master Prompt XIX)",
+  "recordedDate": "2026-12-20",
+  "licensePresent": false,
+  "liveUrl": "https://three-body-dynamics.vercel.app/",
+  "environment": {
+    "node": "v24.19.0",
+    "npm": "11.17.0",
+    "python": "3.13.15",
+    "platform": "win32"
+  },
+  "verifiedChecksums": {
+    "sampleDatasetId": "tbd-sample-reference-v1",
+    "sampleDatasetCanonicalSha256": "23d27dc58caca9108313325029a3c5e8836f6137d9ef1efaaf4212679981672b",
+    "sampleDatasetRawFileSha256": "9e7c9dde7c2fb7a97e7b59f975e91bd39177f16f5e691b880e1091089d09c539"
+  },
+  "testSummary": {
+    "npmTestSuites": 22,
+    "npmTestPassed": 22,
+    "pythonPytestPassed": 15,
+    "playwrightJarvisE2ePassed": 12,
+    "playwrightJarvisE2eTotal": 12
+  },
+  "buildSummary": {
+    "durationSeconds": 15.44,
+    "prerenderedSubRoutes": 10,
+    "entryIndexJsKb": 57.69,
+    "entryIndexJsGzipKb": 17.79,
+    "lazyChatPanelJsKb": 424.62,
+    "lazyChatPanelJsGzipKb": 123.14,
+    "ortWasmKb": 21596.02
+  },
+  "excludedFromRepositorySnapshot": [".github/", ".env.local", "node_modules/"]
+}

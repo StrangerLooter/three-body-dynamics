@@ -1,0 +1,9 @@
+figure_id,filename,category,data_source_or_script,notes_and_limitations
+FIG-01,fig01_plummer_softening.png,measured_plot,publication/supplementary/scripts/generate_figures.py,"Exact analytical Plummer potential and force curves for eps in {0, 0.05, 0.15, 0.30}"
+FIG-02,fig02_figure_eight.png,measured_plot,publication/supplementary/scripts/generate_figures.py,"Chenciner-Montgomery (2000) initial conditions integrated with Yoshida4 (dt=0.005, T=6.3259)"
+FIG-03,fig03_convergence_and_energy.png,measured_plot,publication/supplementary/scripts/generate_figures.py,"Two-body circular Kepler convergence study (T=0.8) and 9.5-orbit energy drift (dt=0.05)"
+FIG-04,fig04_cr3bp_potential.png,measured_plot,publication/supplementary/scripts/generate_figures.py,"CR3BP effective potential Omega(x,y) at mu=0.20 with exact L4/L5 and Newton L1-L3"
+FIG-05,fig05_ml_baselines.png,measured_plot,docs/benchmarks/phase2-neural-baseline.json,"Direct JSON read of Phase 2 pure-NumPy ML baselines vs classical-rk4-ref and constant-velocity-v1"
+FIG-06,fig06_quantum_qaoa.png,measured_plot,docs/NEURAL_QUANTUM_RELEASE_REPORT.md §4.2,"Exact classical CPU statevector QAOA-inspired demo; zero quantum hardware or advantage"
+FIG-07,fig07_bundle_and_jarvis.png,measured_plot,docs/OPTIMIZATION_BASELINE_XIX.json; docs/JARVIS_VOICE_BENCHMARK_RESULTS.md,"Production bundle sizes, Vite build time, and synthetic fast-path dispatch (NOT spoken latency)"
+FIG-08,fig08_architecture_diagram.png,conceptual_diagram,publication/supplementary/scripts/generate_figures.py,"System architecture, worker boundary, and JARVIS governance schematic at commit 1a7caff"

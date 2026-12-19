@@ -1,0 +1,14 @@
+experiment_id,category,configuration,script_or_artifact,status,key_metric,notes
+EXP-01,Integrator Convergence,"Two-body circular Kepler, T=0.8, dt=0.08..0.01",scripts/test-scientific-validation.js,verified_repo_report,"p: Euler=0.964, Verlet=2.000, RK4=4.025, Yoshida4=4.000",Published in INTEGRATOR_ACCURACY_REPORT.md
+EXP-02,Symplectic Defect,"Fixed-step Jacobian check DPhi^T J DPhi - J",scripts/test-scientific-validation.js,verified_repo_report,"Verlet/Yoshida4 ~1e-11 vs RK4 1.4e-5",Fixed timestep only
+EXP-03,Unit Scaling Equivalence,"Sun-Earth-Jupiter AU/Msun/yr vs G=1, 50 Yoshida4 steps",scripts/test-scientific-validation.js,verified_repo_report,"Position diff = 3.00e-15 AU",Short interval verification
+EXP-04,Poincare Event Refinement,"Cubic Hermite crossing root-finding, 44 steps",scripts/test-scientific-validation.js,verified_repo_report,"err(0.08)=1.60e-3 -> err(0.02)=1.00e-4",Matches O(dt^4) scaling
+EXP-05,Sample Dataset Determinism,"tbd-sample-reference-v1, 8 trajectories, 122 samples",scripts/generate-sample-dataset.mjs --check,verified_in_session,"SHA-256 23d27dc58caca9108313325029a3c5e8836f6137d9ef1efaaf4212679981672b",1 excluded singularity fixture preserved
+EXP-06,Python ML Baselines,"Ridge (360 params) & Windowed MLP (3442 params), seed=42",docs/benchmarks/phase2-neural-baseline.json,verified_in_session,"OOD posRMSE: RK4 4.68e-5, CV 0.0330, MLP 0.0872, Ridge 2.243",Pure NumPy; no torch/jax
+EXP-07,Adaptive-Assist Comparison,"figureEight & chaos, duration=1.0, dt=0.01, rtol=atol=1e-7",docs/NEURAL_QUANTUM_RELEASE_REPORT.md,verified_repo_report,"chaos |dE|: RK4 4.41e-2 vs DOPRI45 6.64e-6; speedupMeasured=false",Single-run wall time noisy
+EXP-08,Quantum QAOA-Inspired Demo,"2 & 3 qubits, layers=1, shots=512, seed=1337",docs/NEURAL_QUANTUM_RELEASE_REPORT.md,verified_repo_report,"2q optProb=0.445, 3q optProb=0.086, normErr<=4.44e-16",Classical CPU simulation only
+EXP-09,JARVIS Fast-Path Dispatch,"600 synthetic deterministic commands, 70 tools",scripts/test-agent-control.js,verified_in_session,"0.2771 ms/cmd (166.3 ms total), down from 0.3244 ms/cmd",Not spoken audio latency
+EXP-10,JARVIS Lifecycle & Build XIX,"Mock STT/TTS races + Vite prod build + Playwright E2E",scripts/test-jarvis-lifecycle-xix.js; scripts/test-jarvis-e2e.mjs,verified_in_session,"5/5 lifecycle, 12/12 E2E (26s), ChatPanel -40.80 kB raw",Build time 25.98s -> 15.44s
+EXP-11,Monograph Figure Regen,"Python RK4/Verlet/Yoshida4/Euler reproduction & plots",publication/supplementary/scripts/generate_figures.py,to_be_executed,"Generates figs 1-8 directly from ODEs & JSON logs",Self-contained verification
+EXP-12,REBOUND Cross-Validation,"External C/Python N-body solver comparison",N/A,not_executed,"Not installed in environment",Proposed future work
+EXP-13,Real-Mic Acoustic Benchmark,"Live STT WER, barge-in echo suppression, Kokoro TTFB",N/A,not_executed,"Manual hardware required",Proposed future work

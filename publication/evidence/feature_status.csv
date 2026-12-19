@@ -1,0 +1,21 @@
+feature_area,module_path,maturity_status,verification_evidence,honest_scope_note
+Newtonian Gravity & Plummer Softening,src/physics/gravity.js,implemented_and_tested,test-physics-integrity.js (22/22),Point-mass Newtonian with softeningSq = eps^2; no GR
+Conservation Diagnostics,src/physics/conservation.js,implemented_and_tested,test-physics-integrity.js; test-scientific-validation.js,Guarded relative energy error avoids near-zero division
+Units & Nondimensionalization,src/physics/units.js,implemented_and_tested,test-scientific-validation.js,Normalized (G=1) and astronomical (Msun/AU/yr)
+Fixed & Adaptive Integrators,src/physics/integrators.js,implemented_and_tested,test-scientific-validation.js,Euler Verlet RK4 Yoshida4 stepDoubling DOPRI45
+CR3BP & Lagrange Equilibria,src/physics/jacobi.js; src/physics/lagrange.js,implemented_and_tested,test-research-grade.js; test-scientific-validation.js,Labeled EST. outside valid CR3BP regime
+Variational & Monodromy Analysis,src/physics/variational.js; src/physics/periodicOrbits.js,implemented_and_tested,test-scientific-validation.js,18x18 tangent linear; finite-time estimates
+Poincare Section & Event Refinement,src/physics/poincare.js,implemented_and_tested,test-scientific-validation.js,Cubic Hermite root refinement
+SpaceGrid Potential Relief,src/visuals/,implemented_and_tested,test-spacegrid-potential.js (6/6),Scalar Newtonian potential relief; NOT GR curvature
+Physics Web Worker,src/workers/physicsWorker.js,implemented_and_tested,test-simulation-clock.js,Offloads solver loop from main UI thread
+Scientific Validation Lab UI,src/components/AnalysisDrawer.jsx,implemented_and_tested,test-workspace-and-charts.js,Interactive 6-integrator comparison + MD export
+JPL DE441 J2000.0 Preset,src/constants/,implemented_snapshot,docs/EPHEMERIS_PROVENANCE.md,3-body Sun-Jupiter-Mars subset only
+REBOUND Cross-Validation,external_optional,not_installed_or_executed,docs/INDEPENDENT_BENCHMARKS.md,Recommended future work
+Experiment Dataset Pipeline,src/features/experiments/; src/workers/datasetWorker.js,implemented_and_tested,test-scientific-dataset.js (12/12); SHA-256 check,Deterministic v1.0.0 schema with grouped disjoint splits
+Python Pure-NumPy ML Baselines,scientific/,experimental_baseline,pytest (15/15); phase2-neural-baseline.json,Tiny 8-trajectory fixture; loses to const-vel & RK4
+Chaos Intelligence Lab,src/features/chaos-lab/,implemented_and_tested,test-chaos-intelligence.js (6/6),Finite-time divergence/FTLE & heuristic classifier only
+Adaptive-Assist Advisor,src/features/adaptive-assist/,experimental_heuristic,test-hybrid-intelligence.js,Heuristic initial dt seeder; speedupMeasured=false
+Quantum Research Lab,src/features/quantum-lab/,educational_simulation,test-hybrid-intelligence.js,Exact classical 1-4 qubit statevector; zero quantum advantage
+Project JARVIS Voice Control,src/features/agent-control/,implemented_and_tested,test-agent-control.js; test-jarvis-lifecycle-xix.js; E2E 12/12,In-app 70-tool allowlist; browser STT may be cloud-backed
+Kokoro-82M Local Neural TTS,src/services/speech/tts/ttsWorker.js,implemented_policy_pending,test-voice-system.js; test-jarvis-lifecycle-xix.js,Requires wasm-unsafe-eval CSP review; 21.6 MB WASM asset
+Real-Mic Audio / WER Benchmarking,hardware_manual,not_measured,docs/JARVIS_VOICE_BENCHMARK_RESULTS.md,Requires human microphone and acoustic testbed
