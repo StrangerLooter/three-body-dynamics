@@ -3,7 +3,20 @@ import LandingPage from './pages/LandingPage.jsx';
 import KnowledgePage from './pages/KnowledgePage.jsx';
 import { getRouteMetadata } from './content/knowledgeRoutes.js';
 
-const SimulatorApp = lazy(() => import('./App.jsx'));
+const SimulatorApp = lazy(() =>
+  import('./App.jsx').catch((err) => {
+    if (typeof window !== 'undefined' && typeof sessionStorage !== 'undefined') {
+      const flag = 'tbd_chunk_reloaded';
+      if (!sessionStorage.getItem(flag)) {
+        sessionStorage.setItem(flag, '1');
+        window.location.reload();
+        return new Promise(() => {});
+      }
+      sessionStorage.removeItem(flag);
+    }
+    throw err;
+  })
+);
 
 function normalizePath(pathname) {
   if (!pathname || pathname === '/') return '/';

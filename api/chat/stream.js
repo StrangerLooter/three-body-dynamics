@@ -27,7 +27,7 @@ export default async function handler(req, res) {
     return res.status(415).json({ error: { code: 'INVALID_REQUEST', userMessage: 'Content-Type must be application/json.', requestId } });
   }
 
-  const apiKey = (process.env.GROQ_API_KEY || '').trim();
+  const apiKey = (process.env.GROQ_API_KEY || process.env.VITE_GROQ_API_KEY || '').trim();
   if (!apiKey) {
     return res.status(501).json({
       error: {

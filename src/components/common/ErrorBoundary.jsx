@@ -7,11 +7,17 @@ import React from 'react';
 export class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
-    this.state = { hasError: false };
+    this.state = { hasError: false, isChunkError: false };
   }
 
-  static getDerivedStateFromError() {
-    return { hasError: true };
+  static getDerivedStateFromError(error) {
+    const msg = String(error?.message || '');
+    const isChunkError =
+      error?.name === 'ChunkLoadError' ||
+      msg.includes('Failed to fetch dynamically imported module') ||
+      msg.includes('Importing a module script failed') ||
+      msg.includes('error loading dynamically imported module');
+    return { hasError: true, isChunkError };
   }
 
   render() {
@@ -26,7 +32,9 @@ export class ErrorBoundary extends React.Component {
               ⚠ View Recovery Notice
             </div>
             <p className="text-xs text-slate-300 leading-relaxed">
-              Something went wrong while rendering this view. No simulation secrets were exposed. You can retry or reload the application safely.
+              {this.state.isChunkError
+                ? 'A newer version of Three-Body Dynamics was deployed. Click Reload App to fetch the latest simulator modules.'
+                : 'Something went wrong while rendering this view. No simulation secrets were exposed. You can retry or reload the application safely.'}
             </p>
             <div className="flex gap-2 pt-1">
               <button
