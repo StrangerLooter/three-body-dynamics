@@ -1,0 +1,48 @@
+{
+  "auditId": "OPTIMIZATION-BASELINE-XIX-PHASE0",
+  "date": "2026-12-19",
+  "branch": "main",
+  "commit": "c6f8b6a5aa97d58fe04473193cdc027d89203d10",
+  "worktreeUntrackedExcluded": [".github/"],
+  "environment": {
+    "node": "v24.19.0",
+    "npm": "11.17.0",
+    "python": "3.13.15",
+    "platform": "win32"
+  },
+  "tests": {
+    "npmTestSuites": 21,
+    "npmTestPassed": 21,
+    "jarvisToolCount": 70,
+    "jarvisWorkflowCount": 6,
+    "jarvisFastPathMsPerCommand": 0.3244,
+    "jarvisFastPathCalls": 600,
+    "jarvisFastPathTotalMs": 194.7,
+    "sampleDatasetSha256": "23d27dc58caca9108313325029a3c5e8836f6137d9ef1efaaf4212679981672b",
+    "pythonPytestPassed": 15,
+    "playwrightE2eExecutedInThisPass": false
+  },
+  "build": {
+    "durationSeconds": 25.98,
+    "modulesTransformed": 165,
+    "prerenderedSubRoutes": 10,
+    "assets": {
+      "indexHtmlKb": 4.82,
+      "indexJsKb": 57.69,
+      "indexJsGzipKb": 17.8,
+      "indexCssKb": 59.75,
+      "reactJsKb": 140.87,
+      "threeJsKb": 511.35,
+      "appJsKb": 268.58,
+      "chatPanelJsKb": 465.42,
+      "chatPanelJsGzipKb": 137.26,
+      "workspaceShellJsKb": 28.23,
+      "analysisDrawerJsKb": 14.43,
+      "multiLineChartJsKb": 12.1,
+      "physicsWorkerJsKb": 11.24,
+      "ttsWorkerJsKb": 2218.48,
+      "ortWasmKb": 21596.02
+    }
+  },
+  "confirmedDefects": ["D-1", "D-2", "D-3", "D-4", "D-5", "D-6", "D-7"]
+}

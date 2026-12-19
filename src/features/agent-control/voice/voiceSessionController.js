@@ -23,6 +23,8 @@ export function createVoiceSessionController({
   let endpointTimer = null;
   let pendingFinalText = '';
   let sessionSpeaking = false;
+  let suppressSpeechRestart = false;
+  let voiceEpoch = 0;
   let disposed = false;
 
   const caps = getSpeechCapabilities();
@@ -50,21 +52,23 @@ export function createVoiceSessionController({
     }
   }
 
-  async function flushPendingFinal() {
+  async function flushPendingFinal(expectedEpoch = voiceEpoch) {
+    if (expectedEpoch !== voiceEpoch || disposed) return;
     const text = pendingFinalText.trim();
     pendingFinalText = '';
-    if (!text || disposed) return;
+    if (!text) return;
     partialText = '';
     emitUi();
     try {
       const res = await runtime?.processInput(text, { source: 'voice', speak: true });
+      if (expectedEpoch !== voiceEpoch || disposed) return;
       if (res && res.status !== 'delegated_llm' && res.status !== 'empty') {
         onTranscriptMessage?.(text, 'voice', res.summary || '');
       }
     } catch (_e) {
       /* errors emitted through runtime event bus */
     }
-    if (active && continuous && !muted && !disposed && (listenDuringSpeech || !sessionSpeaking)) {
+    if (expectedEpoch === voiceEpoch && active && continuous && !muted && !disposed && (listenDuringSpeech || !sessionSpeaking)) {
       scheduleRestart(450);
     }
   }
@@ -91,10 +95,11 @@ export function createVoiceSessionController({
     }
 
     errorMsg = '';
+    const listenEpoch = voiceEpoch;
     const started = speechManager.startVoiceInput({
       preservePlayback: listenDuringSpeech,
       onStateChange: (next) => {
-        if (disposed) return;
+        if (disposed || listenEpoch !== voiceEpoch) return;
         if (next === 'listening') {
           runtime?.notifyVoiceState('listening');
         } else if (next === 'idle' && !pendingFinalText) {
@@ -106,7 +111,7 @@ export function createVoiceSessionController({
         emitUi();
       },
       onPartial: (text) => {
-        if (disposed) return;
+        if (disposed || listenEpoch !== voiceEpoch) return;
         // Barge-in if TTS was speaking when user begins speaking (when full-duplex enabled)
         if (sessionSpeaking && text && text.trim().length > 1) {
           bargeIn();
@@ -116,18 +121,18 @@ export function createVoiceSessionController({
         emitUi();
       },
       onFinal: (text) => {
-        if (disposed || !text || !text.trim()) return;
+        if (disposed || listenEpoch !== voiceEpoch || !text || !text.trim()) return;
         pendingFinalText = pendingFinalText ? `${pendingFinalText} ${text.trim()}` : text.trim();
         partialText = pendingFinalText;
         emitUi();
         if (endpointTimer) clearTimeout(endpointTimer);
         endpointTimer = setTimeout(() => {
           endpointTimer = null;
-          flushPendingFinal();
+          flushPendingFinal(listenEpoch);
         }, endpointSilenceMs);
       },
       onError: (msg) => {
-        if (disposed) return;
+        if (disposed || listenEpoch !== voiceEpoch) return;
         const message = msg || 'Voice recognition error.';
         // Treat silence timeout as benign in continuous mode rather than flashing ERROR
         if (/no speech detected/i.test(message)) {
@@ -159,6 +164,7 @@ export function createVoiceSessionController({
 
   function start({ continuousMode = true } = {}) {
     if (disposed) return;
+    voiceEpoch += 1;
     continuous = continuousMode;
     active = true;
     muted = false;
@@ -170,12 +176,15 @@ export function createVoiceSessionController({
   }
 
   function stop() {
+    voiceEpoch += 1;
     active = false;
     clearTimers();
     pendingFinalText = '';
     partialText = '';
+    suppressSpeechRestart = true;
     speechManager.cancelVoiceInput();
     speechManager.stop();
+    suppressSpeechRestart = false;
     sessionSpeaking = false;
     const sessionId = runtime?.getStatus?.()?.sessionId || null;
     runtime?.interrupt('session_stop');
@@ -184,9 +193,13 @@ export function createVoiceSessionController({
   }
 
   function bargeIn() {
+    voiceEpoch += 1;
     clearTimers();
+    pendingFinalText = '';
     sessionSpeaking = false;
+    suppressSpeechRestart = true;
     speechManager.stop();
+    suppressSpeechRestart = false;
     runtime?.interrupt('barge_in');
     if (active && continuous && !muted && !disposed) {
       scheduleRestart(120);
@@ -212,24 +225,30 @@ export function createVoiceSessionController({
     emitUi();
   }
 
-  // Track TTS state for echo/barge-in awareness
+  // Track TTS state for echo/barge-in awareness & real speech completion
   const unsubSpeech = speechManager.subscribe((snap) => {
     const isNowSpeaking = snap.ttsState === 'speaking' || snap.ttsState === 'loading';
-    if (sessionSpeaking && !isNowSpeaking && active && continuous && !muted && !disposed) {
+    if (sessionSpeaking && !isNowSpeaking) {
       sessionSpeaking = false;
-      scheduleRestart(300);
+      runtime?.notifySpeechFinished?.('completed');
+      if (!suppressSpeechRestart && active && continuous && !muted && !disposed) {
+        scheduleRestart(300);
+      }
     } else {
       sessionSpeaking = isNowSpeaking;
     }
   });
 
   function dispose() {
+    voiceEpoch += 1;
     disposed = true;
     active = false;
     clearTimers();
+    suppressSpeechRestart = true;
     unsubSpeech();
     speechManager.cancelVoiceInput();
     speechManager.stop();
+    suppressSpeechRestart = false;
     sessionSpeaking = false;
   }
 

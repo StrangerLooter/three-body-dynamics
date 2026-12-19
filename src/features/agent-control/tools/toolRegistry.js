@@ -13,14 +13,12 @@ import { PANEL_CATALOG, WORKSPACE_PRESETS } from '../../workspace/config/panelRe
 import { RISK_LEVELS } from '../core/policyEngine.js';
 import { validateAgainstSchema } from './schemaValidator.js';
 import { ALLOWLISTED_ROUTES, UI_MAP, findUiElement } from '../adapters/uiMap.js';
-import { PHASE2_BASELINE_SUMMARY } from '../../neural-lab/data/phase2BaselineSummary.js';
-import { recommendTimestep } from '../../adaptive-assist/index.js';
-import { CHAOS_METHODS, runPerturbationExperiment } from '../../chaos-lab/index.js';
-import {
-  createBellStateCircuit,
-  runOrbitalQaoaDemo,
-  simulateCircuit,
-} from '../../quantum-lab/index.js';
+
+const CHAOS_METHODS_ENUM = Object.freeze([
+  'twin_perturbation',
+  'benettin_renormalized',
+  'variational_tangent',
+]);
 
 export const PRESET_KEYS = Object.freeze([
   'solarSystem',
@@ -161,7 +159,8 @@ function defineTools() {
       risk: RISK_LEVELS.READ_ONLY,
       requiresConfirmationByDefault: false,
       undoable: false,
-      execute(args, adapter) {
+      async execute(args, adapter) {
+        const { recommendTimestep } = await import('../../adaptive-assist/index.js');
         const snap = adapter.getSnapshot();
         const idx = args.bodyIndex ?? snap.simulation.selectedBody;
         const body = adapter.getBodyState(idx);
@@ -1864,12 +1863,12 @@ function defineTools() {
       risk: RISK_LEVELS.READ_ONLY,
       requiresConfirmationByDefault: false,
       undoable: false,
-      execute(args, adapter) {
+      async execute(args, adapter) {
         const split = args.split || 'test';
         const base =
           typeof adapter?.getNeuralBaselineSummary === 'function'
             ? adapter.getNeuralBaselineSummary()
-            : PHASE2_BASELINE_SUMMARY;
+            : (await import('../../neural-lab/data/phase2BaselineSummary.js')).PHASE2_BASELINE_SUMMARY;
         return {
           reportId: base.reportId,
           datasetId: base.datasetId,
@@ -1924,7 +1923,8 @@ function defineTools() {
       risk: RISK_LEVELS.READ_ONLY,
       requiresConfirmationByDefault: false,
       undoable: false,
-      execute(args, adapter) {
+      async execute(args, adapter) {
+        const { recommendTimestep } = await import('../../adaptive-assist/index.js');
         const snap = adapter.getSnapshot();
         const sim = snap.simulation;
         const bodies = [0, 1, 2].map((i) => adapter.getBodyState(i));
@@ -1970,7 +1970,7 @@ function defineTools() {
         type: 'object',
         properties: {
           presetKey: { type: 'string', enum: PRESET_KEYS, default: 'figureEight' },
-          method: { type: 'string', enum: CHAOS_METHODS, default: 'benettin_renormalized' },
+          method: { type: 'string', enum: CHAOS_METHODS_ENUM, default: 'benettin_renormalized' },
           integrator: { type: 'string', enum: ['rk4', 'verlet', 'yoshida4', 'dopri45'], default: 'dopri45' },
           duration: { type: 'number', minimum: 0.05, maximum: 2.0, default: 0.5 },
           dt: { type: 'number', minimum: 0.002, maximum: 0.05, default: 0.02 },
@@ -1982,11 +1982,12 @@ function defineTools() {
       risk: RISK_LEVELS.HIGH,
       requiresConfirmationByDefault: true,
       undoable: false,
-      execute(args) {
+      async execute(args) {
         const estSteps = Math.ceil(args.duration / args.dt - 1e-9);
         if (!Number.isFinite(estSteps) || estSteps > 500) {
           throw new Error(`Chaos perturbation check step budget exceeded (${estSteps} > 500).`);
         }
+        const { runPerturbationExperiment } = await import('../../chaos-lab/index.js');
         return runPerturbationExperiment({
           presetKey: args.presetKey,
           method: args.method,
@@ -2038,7 +2039,12 @@ function defineTools() {
       risk: RISK_LEVELS.HIGH,
       requiresConfirmationByDefault: true,
       undoable: false,
-      execute(args) {
+      async execute(args) {
+        const {
+          createBellStateCircuit,
+          runOrbitalQaoaDemo,
+          simulateCircuit,
+        } = await import('../../quantum-lab/index.js');
         if (args.mode === 'bell') {
           if (args.numQubits !== 2) {
             throw new Error('bell mode strictly uses 2 qubits.');

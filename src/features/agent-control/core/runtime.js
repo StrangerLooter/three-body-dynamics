@@ -44,10 +44,37 @@ export function createAgentRuntime({
   let receipts = [];
   let memory = { lastBodyIndex: null, lastWorkspacePanel: null };
   let lastTimings = {};
+  const timingSamples = [];
   let lastCancelReason = null;
   let lastError = null;
+  let activeSpeechTaskId = null;
   const seenIdempotencyKeys = new Set();
   const stateListeners = new Set();
+
+  function recordLatencySample(totalMs, planMs, execMs, verifyMs) {
+    if (!Number.isFinite(totalMs)) return;
+    timingSamples.push({ totalMs, planMs: planMs ?? 0, execMs: execMs ?? 0, verifyMs: verifyMs ?? 0 });
+    if (timingSamples.length > 100) {
+      timingSamples.shift();
+    }
+  }
+
+  function pct(sorted, p) {
+    if (sorted.length === 0) return null;
+    const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1));
+    return Number(sorted[idx].toFixed(2));
+  }
+
+  function getLatencyStats() {
+    if (timingSamples.length === 0) return { count: 0, p50Ms: null, p90Ms: null, p95Ms: null };
+    const totals = timingSamples.map((s) => s.totalMs).sort((a, b) => a - b);
+    return {
+      count: totals.length,
+      p50Ms: pct(totals, 50),
+      p90Ms: pct(totals, 90),
+      p95Ms: pct(totals, 95),
+    };
+  }
 
   function setState(nextState, reason = null) {
     if (state === nextState) return state;
@@ -104,6 +131,7 @@ export function createAgentRuntime({
       undoCount: undoManager.size,
       lastUndoLabel: undoManager.peek()?.description || null,
       lastTimings: { ...lastTimings },
+      latencyStats: getLatencyStats(),
       lastCancelReason,
       lastError,
       revision: adapter?.getSnapshot?.()?.revision ?? 0,
@@ -132,13 +160,25 @@ export function createAgentRuntime({
     if (!shouldSpeak || !text || !onSpeak) return;
     const t0 = nowMs();
     try {
+      activeSpeechTaskId = currentTaskId;
       setState(AGENT_STATES.SPEAKING);
       eventBus.emit('agent.response.started', { preview: text.slice(0, 120) }, { sessionId, taskId: currentTaskId });
       onSpeak(text);
       lastTimings = { ...lastTimings, ttsDispatchMs: Number((nowMs() - t0).toFixed(2)) };
-      eventBus.emit('agent.response.completed', { length: text.length }, { sessionId, taskId: currentTaskId });
     } catch (_e) {
-      /* TTS errors never break runtime control */
+      activeSpeechTaskId = null;
+      if (state === AGENT_STATES.SPEAKING) setState(AGENT_STATES.IDLE);
+    }
+  }
+
+  function notifySpeechFinished(reason = 'completed') {
+    if (activeSpeechTaskId !== null || state === AGENT_STATES.SPEAKING) {
+      const finishedTask = activeSpeechTaskId;
+      activeSpeechTaskId = null;
+      eventBus.emit('agent.response.completed', { reason }, { sessionId, taskId: finishedTask });
+      if (state === AGENT_STATES.SPEAKING) {
+        setState(AGENT_STATES.IDLE, `speech_${reason}`);
+      }
     }
   }
 
@@ -479,6 +519,12 @@ export function createAgentRuntime({
       snapshot,
     });
     lastTimings = { ...lastTimings, totalMs: Number((nowMs() - tStart).toFixed(2)) };
+    recordLatencySample(
+      lastTimings.totalMs,
+      lastTimings.intentPlanMs,
+      lastTimings.executeMs,
+      lastTimings.verifyMs
+    );
     notifyListeners();
     return res;
   }
@@ -583,15 +629,26 @@ export function createAgentRuntime({
       return { status: 'failed', summary: check.reason };
     }
     const tool = check.tool;
-    const decision = evaluateToolPolicy({ mode, risk: tool.risk, requiresConfirmationByDefault: tool.requiresConfirmationByDefault });
-    if (decision.decision !== 'allow') {
-      return { status: decision.decision === 'confirm' ? 'needs_confirmation' : 'blocked', summary: decision.reason };
-    }
     const epoch = ++sessionEpoch;
+    if (activeAbortController) activeAbortController.abort();
     activeAbortController = new AbortController();
-    return executeValidatedSteps(
-      [{ id: 'step-1', tool: tool.name, arguments: check.args, risk: tool.risk }],
-      { taskId: `direct_${++taskSeq}`, epoch, signal: activeAbortController.signal, speak }
+    const taskId = `direct_${++taskSeq}`;
+    currentTaskId = taskId;
+    const snapshot = adapter?.getSnapshot?.() || null;
+    if (pendingConfirmation) {
+      const prevCfm = pendingConfirmation;
+      pendingConfirmation = null;
+      eventBus.emit('agent.confirmation.resolved', { confirmationId: prevCfm.confirmationId, approved: false }, { sessionId, taskId: prevCfm.taskId });
+    }
+    return evaluateAndExecuteSteps(
+      [{
+        id: 'step-1',
+        tool: tool.name,
+        arguments: check.args,
+        risk: tool.risk,
+        requiresConfirmationByDefault: tool.requiresConfirmationByDefault,
+      }],
+      { taskId, epoch, signal: activeAbortController.signal, speak, snapshot }
     );
   }
 
@@ -673,6 +730,7 @@ export function createAgentRuntime({
     interrupt,
     setMode,
     notifyVoiceState,
+    notifySpeechFinished,
     undo,
     redo: () => undoManager.redoLast({ adapter }),
     dispose,

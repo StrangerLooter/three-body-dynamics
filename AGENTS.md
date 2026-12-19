@@ -13,5 +13,5 @@ description: Core attribution, landing-page UI, asset-isolation, and physics tes
 - Never import `three`, `katex`, or preload `.glb` models in `index.html`, `LandingPage.jsx`, or `KnowledgePage.jsx`; keep `App.jsx` lazy-loaded on `/app`.
 
 ## 3. Physics & Security Invariants
-- Preserve all 16 automated test suites (`npm test`) and strict CSP headers in `vercel.json` (`script-src 'self'`).
+- Preserve the full automated test pipeline (`npm test`) and strict CSP headers in `vercel.json` (`script-src 'self'`; owner review pending for Kokoro-82M `'wasm-unsafe-eval'`).
 - Never expose `GROQ_API_KEY` or `VITE_GROQ_API_KEY` in client bundles; read them only inside `api/` serverless routes.
