@@ -1,21 +1,29 @@
 import React, { useState, useEffect } from 'react';
-import { getStoredApiKey, saveStoredApiKey, AVAILABLE_MODELS, DEFAULT_MODEL_ID } from '../../services/aiService.js';
+import {
+  getStoredApiKey,
+  saveStoredApiKey,
+  hasLegacyStoredApiKey,
+  clearLegacyStoredApiKey,
+  AVAILABLE_MODELS,
+  DEFAULT_MODEL_ID,
+} from '../../services/aiService.js';
 
 export function ApiKeyModal({ isOpen, onClose, onKeySaved, currentModel = DEFAULT_MODEL_ID, onModelChange }) {
   const [keyInput, setKeyInput] = useState('');
   const [showKey, setShowKey] = useState(false);
   const [selectedModel, setSelectedModel] = useState(currentModel);
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [legacyPresent, setLegacyPresent] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
       setKeyInput(getStoredApiKey());
       setSelectedModel(currentModel || DEFAULT_MODEL_ID);
       setSavedSuccess(false);
+      setLegacyPresent(hasLegacyStoredApiKey());
     }
   }, [isOpen, currentModel]);
 
-  // Handle ESC key to close
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape' && isOpen) onClose();
@@ -27,7 +35,7 @@ export function ApiKeyModal({ isOpen, onClose, onKeySaved, currentModel = DEFAUL
   if (!isOpen) return null;
 
   const handleSave = () => {
-    saveStoredApiKey(keyInput);
+    saveStoredApiKey(keyInput, { persist: false });
     onKeySaved?.(keyInput);
     if (onModelChange && selectedModel) {
       onModelChange(selectedModel);
@@ -36,19 +44,26 @@ export function ApiKeyModal({ isOpen, onClose, onKeySaved, currentModel = DEFAUL
     setTimeout(() => {
       setSavedSuccess(false);
       onClose();
-    }, 600);
+    }, 500);
+  };
+
+  const handleClearLegacy = () => {
+    clearLegacyStoredApiKey();
+    setLegacyPresent(false);
   };
 
   return (
     <div
       className="fixed inset-0 z-50 bg-[#0B0B0C]/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 select-none font-mono"
       onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Physics Copilot Configuration"
     >
       <div
         className="bg-[#121214] border border-[#29292D] rounded-sm p-4 sm:p-6 max-w-md w-full max-h-[92vh] overflow-y-auto custom-scrollbar shadow-[0_12px_40px_rgba(0,0,0,0.85)] text-[#F2F2F3]"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Modal Header */}
         <div className="flex items-center justify-between mb-4 border-b border-[#29292D] pb-3">
           <div className="flex items-center gap-2">
             <span className="text-[#C7A46A] text-sm">◈</span>
@@ -57,6 +72,7 @@ export function ApiKeyModal({ isOpen, onClose, onKeySaved, currentModel = DEFAUL
             </span>
           </div>
           <button
+            type="button"
             onClick={onClose}
             aria-label="Close modal"
             className="text-[#929298] hover:text-[#F2F2F3] text-sm transition-colors p-1"
@@ -66,15 +82,27 @@ export function ApiKeyModal({ isOpen, onClose, onKeySaved, currentModel = DEFAUL
         </div>
 
         <p className="text-[#929298] text-xs leading-relaxed mb-4">
-          Physics Copilot connects directly from your browser to the Groq API. Your BYOK key is stored only in this browser&apos;s <code className="text-[#F2F2F3]">localStorage</code> and is never uploaded to any project backend.
+          By default, Physics Copilot uses the hosted <code className="text-[#F2F2F3]">/api/chat/stream</code> backend proxy (protecting server credentials). Optionally enter a session-only BYOK Groq key below (kept in memory for this tab only; never persisted to <code className="text-[#F2F2F3]">localStorage</code>).
         </p>
 
-        {/* API Key Input */}
+        {legacyPresent && (
+          <div className="mb-4 p-2.5 border border-amber-400/40 bg-amber-950/30 text-amber-200 text-[11px] flex items-center justify-between gap-2">
+            <span>Legacy key found in browser localStorage.</span>
+            <button
+              type="button"
+              onClick={handleClearLegacy}
+              className="px-2 py-1 border border-amber-400/50 text-amber-200 hover:bg-amber-400/15 shrink-0"
+            >
+              Remove Old Key
+            </button>
+          </div>
+        )}
+
         <div className="space-y-3.5 mb-5">
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-[10px] text-[#929298] uppercase tracking-wider">
-                Groq API Key
+              <label htmlFor="groq-session-key" className="text-[10px] text-[#929298] uppercase tracking-wider">
+                Optional Session BYOK Groq Key
               </label>
               <button
                 type="button"
@@ -84,21 +112,20 @@ export function ApiKeyModal({ isOpen, onClose, onKeySaved, currentModel = DEFAUL
                 {showKey ? 'Hide' : 'Reveal'}
               </button>
             </div>
-            <div className="relative">
-              <input
-                type={showKey ? 'text' : 'password'}
-                value={keyInput}
-                onChange={(e) => setKeyInput(e.target.value)}
-                placeholder="gsk_..."
-                className="w-full bg-[#18181B] border border-[#29292D] text-[#F2F2F3] px-3 py-2 text-xs font-mono rounded-xs focus:border-[#C7A46A] focus:outline-none transition-colors placeholder:text-[#929298]/40"
-              />
-            </div>
+            <input
+              id="groq-session-key"
+              type={showKey ? 'text' : 'password'}
+              value={keyInput}
+              onChange={(e) => setKeyInput(e.target.value)}
+              placeholder="gsk_... (leave blank for hosted proxy)"
+              className="w-full bg-[#18181B] border border-[#29292D] text-[#F2F2F3] px-3 py-2 text-xs font-mono rounded-xs focus:border-[#C7A46A] focus:outline-none transition-colors placeholder:text-[#929298]/40"
+            />
             <div className="flex items-center justify-between text-[10px] text-[#929298] mt-1.5">
               <span>Free key available at:</span>
               <a
                 href="https://console.groq.com/keys"
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="text-[#C7A46A] hover:underline"
               >
                 console.groq.com/keys ↗
@@ -106,50 +133,53 @@ export function ApiKeyModal({ isOpen, onClose, onKeySaved, currentModel = DEFAUL
             </div>
           </div>
 
-          {/* Model Selection */}
           <div>
-            <label className="text-[10px] text-[#929298] uppercase tracking-wider block mb-1.5">
-              Reasoning Model Architecture
+            <label htmlFor="copilot-model-select" className="text-[10px] text-[#929298] uppercase tracking-wider block mb-1.5">
+              Reasoning Model
             </label>
             <select
+              id="copilot-model-select"
               value={selectedModel}
               onChange={(e) => setSelectedModel(e.target.value)}
               className="w-full bg-[#18181B] border border-[#29292D] text-[#F2F2F3] px-3 py-2 text-xs font-mono rounded-xs focus:border-[#C7A46A] focus:outline-none cursor-pointer"
             >
               {AVAILABLE_MODELS.map((m) => (
                 <option key={m.id} value={m.id} className="bg-[#121214] text-[#F2F2F3]">
-                  {m.label}
+                  {m.label} [{m.category}]
                 </option>
               ))}
             </select>
           </div>
         </div>
 
-        {/* Footer actions */}
-        <div className="flex items-center justify-between pt-3 border-t border-[#29292D]">
-          <button
-            onClick={() => {
-              setKeyInput('');
-              saveStoredApiKey('');
-              onKeySaved?.('');
-              onClose();
-            }}
-            className="px-3 py-1.5 border border-[#29292D] text-[#929298] hover:text-[#F2F2F3] hover:border-[#929298]/40 rounded-xs text-xs transition-colors"
-          >
-            Clear Key
-          </button>
-
-          <div className="flex items-center gap-2">
-            {savedSuccess && (
-              <span className="text-[#C7A46A] text-xs animate-pulse">✓ Saved</span>
-            )}
+        <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#29292D]">
+          {keyInput && (
             <button
-              onClick={handleSave}
-              className="px-4 py-1.5 border border-[#C7A46A]/60 bg-[#C7A46A]/15 text-[#F2F2F3] hover:bg-[#C7A46A]/25 rounded-xs text-xs font-semibold tracking-wider transition-colors"
+              type="button"
+              onClick={() => {
+                setKeyInput('');
+                saveStoredApiKey('', { persist: false });
+                onKeySaved?.('');
+              }}
+              className="px-3 py-2 text-[11px] text-slate-300 hover:text-red-300 border border-[#29292D] mr-auto"
             >
-              Save Configuration
+              Forget Key
             </button>
-          </div>
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-3 py-2 text-[11px] text-[#929298] hover:text-[#F2F2F3]"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleSave}
+            className="px-4 py-2 text-[11px] bg-[#C7A46A]/20 hover:bg-[#C7A46A]/30 text-[#F2F2F3] border border-[#C7A46A]/60 font-semibold"
+          >
+            {savedSuccess ? '✓ Saved' : 'Apply'}
+          </button>
         </div>
       </div>
     </div>

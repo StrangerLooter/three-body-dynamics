@@ -11,12 +11,13 @@
     "test:spacegrid": "node scripts/test-spacegrid-potential.js",
     "test:benchmarks": "node scripts/test-independent-benchmarks.js",
     "test:ai": "node scripts/test-ai-service.js",
+    "test:assistant": "node scripts/test-assistant-architecture.js",
     "test:export": "node scripts/test-export-service.js",
     "test:clock": "node scripts/test-simulation-clock.js",
     "test:roadmap": "node scripts/test-roadmap-features.js",
     "test:math": "node scripts/test-advanced-math.js",
     "test:quality": "node scripts/test-quality-manager.js",
-    "test": "node scripts/test-physics-integrity.js && node scripts/test-spacegrid-potential.js && node scripts/test-independent-benchmarks.js && node scripts/test-simulation-clock.js && node scripts/test-roadmap-features.js && node scripts/test-advanced-math.js && node scripts/test-quality-manager.js && node scripts/test-ai-service.js && node scripts/test-export-service.js"
+    "test": "node scripts/test-physics-integrity.js && node scripts/test-spacegrid-potential.js && node scripts/test-independent-benchmarks.js && node scripts/test-simulation-clock.js && node scripts/test-roadmap-features.js && node scripts/test-advanced-math.js && node scripts/test-quality-manager.js && node scripts/test-ai-service.js && node scripts/test-assistant-architecture.js && node scripts/test-export-service.js"
   },
   "dependencies": {
     "katex": "^0.19.1",

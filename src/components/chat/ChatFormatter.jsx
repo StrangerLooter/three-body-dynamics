@@ -165,23 +165,10 @@ export const MarkdownTable = memo(function MarkdownTable({ lines }) {
 });
 
 /**
- * Formatted Message with Memoization & Interactive Action Chip Feedback
+ * Formatted Message with Memoization & Safe Markdown / KaTeX Rendering
  */
-export const FormattedMessage = memo(function FormattedMessage({
-  content,
-  onApplyPreset,
-  onRunSimulation,
-  onApplyConfig,
-}) {
-  const [appliedAction, setAppliedAction] = useState(null);
-
+export const FormattedMessage = memo(function FormattedMessage({ content }) {
   if (!content) return null;
-
-  const handleAction = (actionKey, callback) => {
-    callback();
-    setAppliedAction(actionKey);
-    setTimeout(() => setAppliedAction(null), 1800);
-  };
 
   // Split content by code blocks (```lang ... ```)
   const codeBlockRegex = /```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g;
@@ -205,12 +192,6 @@ export const FormattedMessage = memo(function FormattedMessage({
     blocks.push({ type: 'text', value: content.substring(lastIndex) });
   }
 
-  // Detect actionable configurations
-  const hasTriangle = /lagrange|equilateral|triangle/i.test(content);
-  const hasFigureEight = /figure[- ]?8|figureeight|choreography/i.test(content);
-  const hasSolar = /solar system|sun-center/i.test(content);
-  const hasHierarchical = /hierarchical triple/i.test(content);
-
   return (
     <div className="space-y-2 text-[#EDEDF2] text-xs leading-relaxed break-words font-sans selection:bg-[#C7A46A]/30">
       {blocks.map((block, idx) => {
@@ -219,63 +200,6 @@ export const FormattedMessage = memo(function FormattedMessage({
         }
         return <FormattedTextSection key={idx} text={block.value} />;
       })}
-
-      {/* Interactive Action Chips with Instant Visual Confirmation */}
-      {(hasTriangle || hasFigureEight || hasSolar || hasHierarchical) && (onApplyPreset || onRunSimulation) && (
-        <div className="pt-2 pb-1 flex flex-wrap items-center gap-1.5 border-t border-[#292934] mt-2 font-mono">
-          <span className="text-[10px] text-[#9A9AA2] uppercase tracking-wider mr-1">
-            SIMULATION ACTION:
-          </span>
-
-          {hasTriangle && onApplyPreset && (
-            <button
-              onClick={() => handleAction('triangle', () => onApplyPreset('lagrangeTriangle', true))}
-              className="text-[11px] px-2.5 py-1 bg-[#C7A46A]/15 hover:bg-[#C7A46A]/25 text-[#FFFFFF] border border-[#C7A46A]/60 rounded-xs flex items-center gap-1.5 transition-all shadow-sm active:scale-95"
-              title="Set Lagrange Triangle initial conditions and run simulation"
-            >
-              <span>{appliedAction === 'triangle' ? '✓' : '🔺'}</span>
-              <span className="font-semibold">
-                {appliedAction === 'triangle' ? 'Applied & Running!' : 'Set Triangle & Run'}
-              </span>
-            </button>
-          )}
-
-          {hasFigureEight && onApplyPreset && (
-            <button
-              onClick={() => handleAction('figure8', () => onApplyPreset('figureEight', true))}
-              className="text-[11px] px-2.5 py-1 bg-[#C7A46A]/15 hover:bg-[#C7A46A]/25 text-[#FFFFFF] border border-[#C7A46A]/60 rounded-xs flex items-center gap-1.5 transition-all shadow-sm active:scale-95"
-              title="Set Figure-8 initial conditions and run simulation"
-            >
-              <span>{appliedAction === 'figure8' ? '✓' : '🌀'}</span>
-              <span className="font-semibold">
-                {appliedAction === 'figure8' ? 'Applied & Running!' : 'Set Figure-8 & Run'}
-              </span>
-            </button>
-          )}
-
-          {hasSolar && onApplyPreset && (
-            <button
-              onClick={() => handleAction('solar', () => onApplyPreset('solarSystem', true))}
-              className="text-[11px] px-2.5 py-1 bg-[#181820] hover:bg-[#20202A] text-[#EDEDF2] border border-[#2E2E38] rounded-xs flex items-center gap-1.5 transition-all active:scale-95"
-              title="Load Solar System preset"
-            >
-              <span>{appliedAction === 'solar' ? '✓' : '🪐'}</span>
-              <span>{appliedAction === 'solar' ? 'Applied!' : 'Set Solar System'}</span>
-            </button>
-          )}
-
-          {onRunSimulation && (
-            <button
-              onClick={() => handleAction('run', onRunSimulation)}
-              className="text-[11px] px-2.5 py-1 bg-[#181820] hover:bg-[#20202A] text-[#EDEDF2] border border-[#2E2E38] rounded-xs flex items-center gap-1.5 transition-all active:scale-95"
-              title="Start / Resume simulation"
-            >
-              <span>{appliedAction === 'run' ? '✓' : '▶'}</span>
-              <span>{appliedAction === 'run' ? 'Running!' : 'Run Simulation'}</span>
-            </button>
-          )}
-        </div>
-      )}
     </div>
   );
 });
@@ -427,13 +351,22 @@ function LinesAndTablesRenderer({ text }) {
   );
 }
 
+function isSafeUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl, 'https://example.invalid');
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch (_e) {
+    return false;
+  }
+}
+
 /**
- * Render inline formatting: inline math $...$, inline code `...`, and bold **...**
+ * Render inline formatting: inline math $...$, inline code `...`, bold **...**, and safe links [text](url)
  */
 function renderInline(text) {
   if (!text) return null;
 
-  const tokenRegex = /(`[^`]+`|\$[^$\n]+\$|\*\*[^*]+\*\*)/g;
+  const tokenRegex = /(`[^`]+`|\$[^$\n]+\$|\*\*[^*]+\*\*|\[[^\]]+\]\([^)]+\))/g;
   const parts = [];
   let lastIndex = 0;
   let match;
@@ -449,6 +382,13 @@ function renderInline(text) {
       parts.push({ type: 'math', text: raw.slice(1, -1) });
     } else if (raw.startsWith('**') && raw.endsWith('**')) {
       parts.push({ type: 'bold', text: raw.slice(2, -2) });
+    } else if (raw.startsWith('[')) {
+      const lm = raw.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+      if (lm && isSafeUrl(lm[2])) {
+        parts.push({ type: 'link', text: lm[1], href: lm[2] });
+      } else {
+        parts.push({ type: 'plain', text: lm ? lm[1] : raw });
+      }
     }
     lastIndex = match.index + raw.length;
   }
@@ -475,6 +415,19 @@ function renderInline(text) {
         <strong key={index} className="font-semibold text-[#FFFFFF]">
           {part.text}
         </strong>
+      );
+    }
+    if (part.type === 'link') {
+      return (
+        <a
+          key={index}
+          href={part.href}
+          target="_blank"
+          rel="noopener noreferrer nofollow"
+          className="text-cyan-300 underline hover:text-cyan-200"
+        >
+          {part.text}
+        </a>
       );
     }
     return <span key={index}>{part.text}</span>;

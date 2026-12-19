@@ -1,0 +1,7 @@
+# AI Implementation Log (Master Prompt VIII)
+
+- **Phase 0:** Created `docs/AI_ARCHITECTURE_AUDIT.md`, `docs/AI_SECURITY_AUDIT.md`, `docs/AI_UX_SPEC.md`, and `docs/AI_API_CONTRACT.md`.
+- **Phase 1 (Security & Gateway):** Removed `VITE_GROQ_API_KEY` support; switched optional BYOK to session-memory by default with legacy `localStorage` cleanup; added `server/assistant/requestValidator.js`, `server/assistant/rateLimiter.js`, `api/chat.js`, `api/chat/stream.js`, `api/models.js`, and `api/health.js`.
+- **Phase 2 (Modular Core):** Extracted `modelRegistry.js`, `assistantModes.js`, `generationProfiles.js`, `systemInstructions.js`, `errorMapper.js`, `messageFactory.js`, `buildSimulationContext.js`, `commandParser.js`, `groqAdapter.js`, and `useAssistant.js`; reduced `App.jsx` by 232 lines.
+- **Phase 3–4 (Streaming & UX):** Implemented real SSE token streaming (`ReadableStream` + `parseSSEStream`), Stop/Cancel preserving partial output, inline per-message errors with Retry, Edit & Resend, Regenerate, and removed fragile keyword-inferred action chips from `ChatFormatter.jsx` (replacing with safe link sanitization).
+- **Phase 5–7 (Settings, Persistence & Context):** Added capability-aware Temperature/Max-Tokens controls, Response Style (`Concise | Balanced | Detailed`), IndexedDB conversation persistence with Search/Pin/Rename/Delete/Import/Export, Temporary Chat mode, and Live Context toggle/freshness indicator.

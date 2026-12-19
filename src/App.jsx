@@ -18,15 +18,7 @@ import {
   DEFAULT_MODEL_ID,
   makeEmptyHistory,
 } from './constants/index.js';
-import {
-  callGroqChat,
-  getStoredApiKey,
-  saveStoredApiKey,
-  buildSimSnapshot,
-  parseNaturalLanguageCommand,
-  getLocalPhysicsAnswer,
-} from './services/aiService.js';
-import { speakText, stopSpeech } from './services/speechService.js';
+import { useAssistant } from './features/assistant/hooks/useAssistant.js';
 import { audio } from './services/audioService.js';
 import {
   buildExportCSV,
@@ -231,29 +223,16 @@ export default function App() {
     setWarnings((prev) => prev.filter((w) => w.id !== id));
   }, []);
 
-  // AI & Voice Narration State
-  const [chatOpen, setChatOpen] = useState(false);
-  const [chatMessages, setChatMessages] = useState([]);
-  const [chatInput, setChatInput] = useState('');
-  const [chatLoading, setChatLoading] = useState(false);
-  const [chatError, setChatError] = useState(null);
-  const [chatMode, setChatMode] = useState(() => {
-    try {
-      return window.localStorage.getItem('copilot_chat_mode') || 'normal';
-    } catch (e) {
-      return 'normal';
-    }
-  });
-  const [narrateTimer, setNarrateTimer] = useState(null);
-  const narrateRunningRef = useRef(false);
-  const abortControllerRef = useRef(null);
-  const [groqKey, setGroqKey] = useState(getStoredApiKey());
-  const [selectedModel, setSelectedModel] = useState(DEFAULT_MODEL_ID);
-
-  const handleKeySaved = (k) => {
-    setGroqKey(k);
-    saveStoredApiKey(k);
-  };
+  // AI Physics Copilot Hook
+  const getSimulationState = useCallback(
+    () => ({ sim: simRef.current, sysB: sysBRef.current }),
+    []
+  );
+  const commandActionsRef = useRef({});
+  const getCommandActions = useCallback(() => commandActionsRef.current, []);
+  const assistant = useAssistant({ getSimulationState, getCommandActions });
+  const chatOpen = assistant.open;
+  const setChatOpen = assistant.setOpen;
 
   // Three Engine Hook
   const { mountRef, rendererRef, trailBuffersRef, trailLinesRef } = useThreeSimulation({
@@ -707,212 +686,43 @@ export default function App() {
     }
   };
 
-  // AI & Speech Interaction Handlers
-  const handleCancelChat = useCallback(() => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-      abortControllerRef.current = null;
-    }
-    setChatLoading(false);
-  }, []);
-
-  const handleClearChat = useCallback(() => {
-    handleCancelChat();
-    setChatMessages([]);
-    setChatError(null);
-  }, [handleCancelChat]);
-
-  const sendChatMessage = async (overrideText, customHistory = null) => {
-    const raw = typeof overrideText === 'string' && overrideText.trim() ? overrideText : chatInput;
-    const text = (raw || '').trim();
-    if (!text || chatLoading) return;
-
-    const baseHistory = customHistory !== null ? customHistory : chatMessages;
-    const userMsg = { role: 'user', content: text };
-    const nextMessages = [...baseHistory, userMsg];
-    setChatMessages(nextMessages);
-    setChatInput('');
-    setChatLoading(true);
-    setChatError(null);
-
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
-
-    try {
-      const nlpReply = parseNaturalLanguageCommand(text, {
-        play: () => {
-          simRef.current.running = true;
-          setUi((p) => ({ ...p, running: true }));
-        },
-        pause: () => {
-          simRef.current.running = false;
-          setUi((p) => ({ ...p, running: false }));
-        },
-        reset: resetSim,
-        step: stepOnce,
-        setSpeed: (spd) => {
-          simRef.current.speed = spd;
-          setUi((p) => ({ ...p, speed: spd }));
-        },
-        loadPreset: loadPreset,
-        setIntegrator: setIntegrator,
-        setTrails: (val) => {
-          simRef.current.trailsOn = val;
-          setUi((p) => ({ ...p, trailsOn: val }));
-        },
-        enableChaos: enableChaosLab,
-        disableChaos: disableChaosLab,
-        setVectors: (val) => {
-          simRef.current.showVectors = val;
-          setUi((p) => ({ ...p, showVectors: val }));
-        },
-        setLagrange: (val) => {
-          simRef.current.showLagrange = val;
-          setUi((p) => ({ ...p, showLagrange: val }));
-        },
-        setMass: (idx, m) => setMass(idx, m),
-        setAudio: (muted) => {
-          if (audio.isMuted !== muted) toggleAudio();
-        },
-      });
-
-      const snapshot = buildSimSnapshot(simRef.current, sysBRef.current);
-      let reply;
-
-      if (nlpReply) {
-        // Zero-roundtrip instant command execution for simulation controls
-        reply = nlpReply;
-      } else {
-        const localAnswer = getLocalPhysicsAnswer(text, !!groqKey);
-        if (localAnswer) {
-          reply = localAnswer;
-        } else {
-          reply = await callGroqChat({
-            apiKey: groqKey,
-            messages: nextMessages,
-            mode: chatMode,
-            simStateSnapshot: snapshot,
-            model: selectedModel,
-            signal: controller.signal,
-          });
-        }
-      }
-
-      setChatMessages((m) => [...m, { role: 'assistant', content: reply }]);
-    } catch (err) {
-      if (err.name === 'AbortError') {
-        return;
-      }
-      setChatError(err.message || 'AI request failed.');
-    } finally {
-      if (abortControllerRef.current === controller) {
-        abortControllerRef.current = null;
-      }
-      setChatLoading(false);
-    }
-  };
-
-  const handleRegenerate = useCallback(
-    (index) => {
-      if (chatLoading) return;
-      let targetUserPrompt = '';
-      let historySlice = [];
-      if (typeof index === 'number' && index >= 0 && index < chatMessages.length) {
-        let userIdx = -1;
-        for (let i = index; i >= 0; i--) {
-          if (chatMessages[i].role === 'user') {
-            userIdx = i;
-            break;
-          }
-        }
-        if (userIdx !== -1) {
-          targetUserPrompt = chatMessages[userIdx].content;
-          historySlice = chatMessages.slice(0, userIdx);
-        }
-      } else {
-        const lastUser = [...chatMessages].reverse().find((m) => m.role === 'user');
-        if (lastUser) {
-          targetUserPrompt = lastUser.content;
-          const idx = chatMessages.lastIndexOf(lastUser);
-          historySlice = chatMessages.slice(0, idx);
-        }
-      }
-
-      if (targetUserPrompt) {
-        sendChatMessage(targetUserPrompt, historySlice);
-      }
+  // Wire narrow simulator command interface for Physics Copilot
+  commandActionsRef.current = {
+    play: () => {
+      simRef.current.running = true;
+      setUi((p) => ({ ...p, running: true }));
     },
-    [chatMessages, chatLoading, chatMode, groqKey, selectedModel]
-  );
-
-  const startNarrate = () => {
-    setChatMode('narrate');
-    stopSpeech();
-    if (narrateTimer) {
-      clearInterval(narrateTimer);
-      setNarrateTimer(null);
-    }
-
-    const runOnce = async () => {
-      if (narrateRunningRef.current) return;
-      narrateRunningRef.current = true;
-      try {
-        const snapshot = buildSimSnapshot(simRef.current, sysBRef.current);
-        const reply = await callGroqChat({
-          apiKey: groqKey,
-          messages: [],
-          mode: 'narrate',
-          simStateSnapshot: snapshot,
-        });
-        const msg = '🎙 ' + reply;
-        setChatMessages((m) => [...m, { role: 'assistant', content: msg }]);
-        speakText(reply);
-      } catch (e) {
-      } finally {
-        narrateRunningRef.current = false;
-      }
-    };
-
-    runOnce();
-    const id = setInterval(runOnce, 9000);
-    setNarrateTimer(id);
+    pause: () => {
+      simRef.current.running = false;
+      setUi((p) => ({ ...p, running: false }));
+    },
+    reset: resetSim,
+    step: stepOnce,
+    setSpeed: (spd) => {
+      simRef.current.speed = spd;
+      setUi((p) => ({ ...p, speed: spd }));
+    },
+    loadPreset: loadPreset,
+    setIntegrator: setIntegrator,
+    setTrails: (val) => {
+      simRef.current.trailsOn = val;
+      setUi((p) => ({ ...p, trailsOn: val }));
+    },
+    enableChaos: enableChaosLab,
+    disableChaos: disableChaosLab,
+    setVectors: (val) => {
+      simRef.current.showVectors = val;
+      setUi((p) => ({ ...p, showVectors: val }));
+    },
+    setLagrange: (val) => {
+      simRef.current.showLagrange = val;
+      setUi((p) => ({ ...p, showLagrange: val }));
+    },
+    setMass: (idx, m) => setMass(idx, m),
+    setAudio: (muted) => {
+      if (audio.isMuted !== muted) toggleAudio();
+    },
   };
-
-  const stopNarrate = () => {
-    if (narrateTimer) {
-      clearInterval(narrateTimer);
-      setNarrateTimer(null);
-    }
-    stopSpeech();
-    narrateRunningRef.current = false;
-    setChatMode('normal');
-  };
-
-  const explainNow = async () => {
-    if (chatLoading) return;
-    await sendChatMessage(
-      'Explain what is currently happening in this simulation in 3-4 sentences — the orbital configuration, energy state, and what makes it physically interesting right now.'
-    );
-  };
-
-  const exportChat = () => {
-    if (!chatMessages.length) return;
-    const lines = chatMessages
-      .map((m) => `[${m.role.toUpperCase()}]\n${m.content}`)
-      .join('\n\n---\n\n');
-    downloadTextFile(
-      `THREE-BODY DYNAMICS — AI Physics Conversation\n${'='.repeat(45)}\n\n${lines}`,
-      `three-body-ai-chat-${Date.now()}.txt`,
-      'text/plain'
-    );
-  };
-
-  useEffect(() => {
-    return () => {
-      if (narrateTimer) clearInterval(narrateTimer);
-      stopSpeech();
-    };
-  }, [narrateTimer]);
 
   useKeyboardShortcuts({
     enabled: entered,
@@ -1186,57 +996,15 @@ export default function App() {
       {chatOpen && (
         <Suspense fallback={null}>
           <ChatPanel
-          onClose={() => {
-            setChatOpen(false);
-            stopNarrate();
-          }}
-          messages={chatMessages}
-          input={chatInput}
-          onInputChange={setChatInput}
-          onSend={sendChatMessage}
-          loading={chatLoading}
-          error={chatError}
-          chatMode={chatMode}
-          onSetMode={setChatMode}
-          onExplain={explainNow}
-          onStartNarrate={startNarrate}
-          onStopNarrate={stopNarrate}
-          narrateActive={!!narrateTimer}
-          onQuiz={() =>
-            sendChatMessage(
-              'Ask me a multiple choice physics quiz question based on what the simulation is doing right now.'
-            )
-          }
-          onJudge={() =>
-            sendChatMessage(
-              'You are a competition judge. Ask me one tough question about this simulation to test my understanding.'
-            )
-          }
-          onExportChat={exportChat}
-          onOpenApiKeyModal={() => setUi((p) => ({ ...p, apiKeyModalOpen: true }))}
-          onClearChat={handleClearChat}
-          onRegenerate={handleRegenerate}
-          onCancel={handleCancelChat}
-          simState={simRef.current}
-          telemetry={ui}
-          apiKeyPresent={!!groqKey}
-          currentModel={selectedModel}
-          onApplyPreset={(key, runImmediate) => {
-            loadPreset(key);
-            if (runImmediate) {
-              simRef.current.running = true;
-              setUi((p) => ({ ...p, running: true }));
-            }
-          }}
-          onRunSimulation={() => {
-            simRef.current.running = true;
-            setUi((p) => ({ ...p, running: true }));
-          }}
-          onPauseSimulation={() => {
-            simRef.current.running = false;
-            setUi((p) => ({ ...p, running: false }));
-          }}
-        />
+            assistant={assistant}
+            onClose={() => {
+              setChatOpen(false);
+              assistant.stopNarrate();
+            }}
+            onOpenApiKeyModal={() => setUi((p) => ({ ...p, apiKeyModalOpen: true }))}
+            simState={simRef.current}
+            telemetry={ui}
+          />
         </Suspense>
       )}
 
@@ -1249,9 +1017,9 @@ export default function App() {
       <ApiKeyModal
         isOpen={ui.apiKeyModalOpen}
         onClose={() => setUi((p) => ({ ...p, apiKeyModalOpen: false }))}
-        onKeySaved={handleKeySaved}
-        currentModel={selectedModel}
-        onModelChange={setSelectedModel}
+        onKeySaved={(k) => assistant.updateSessionKey(k, { persist: false })}
+        currentModel={assistant.model}
+        onModelChange={assistant.setModel}
       />
     </div>
   );
