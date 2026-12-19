@@ -130,14 +130,14 @@ export function parseNaturalLanguageCommand(query, actions = {}) {
   if (isPresetCommand) {
     const shouldRun = lower.includes('and run') || lower.includes('and start') || lower.startsWith('run ');
     const presetAliases = [
-      { keys: ['figure-8', 'figure 8', 'figure8'], id: 'figureEight', label: 'Figure-8 Periodic Orbit' },
+      { keys: ['figure-8', 'figure 8', 'figure8', 'figure eight'], id: 'figureEight', label: 'Figure-8 Periodic Orbit' },
       { keys: ['triangle', 'equilateral', 'lagrange'], id: 'lagrangeTriangle', label: 'Lagrange Equilateral Triangle' },
       { keys: ['sun earth jupiter', 'sun-earth-jupiter', 'real units', 'au/yr'], id: 'sunEarthJupiter', label: 'Sun–Earth–Jupiter (AU / Msun / yr)' },
-      { keys: ['jpl', 'j2000'], id: 'solarSystemJPL', label: 'Solar System (JPL J2000.0)' },
+      { keys: ['jpl', 'j2000', 'horizons'], id: 'solarSystemJPL', label: 'Solar System (JPL J2000.0)' },
       { keys: ['solar', 'sun'], id: 'solarSystem', label: 'Solar System Analogue' },
-      { keys: ['hierarchical', 'triple'], id: 'hierarchicalTriple', label: 'Hierarchical Triple' },
-      { keys: ['chaos', 'equal-mass', 'equal mass'], id: 'equalMassChaos', label: 'Equal-Mass Chaos' },
-      { keys: ['restricted', 'cr3bp'], id: 'restrictedThreeBody', label: 'Restricted Three-Body (CR3BP)' },
+      { keys: ['hierarchical', 'triple'], id: 'hierarchical', label: 'Hierarchical Triple' },
+      { keys: ['chaos', 'equal-mass', 'equal mass'], id: 'chaos', label: 'Equal-Mass Chaos' },
+      { keys: ['restricted', 'cr3bp'], id: 'restricted', label: 'Restricted Three-Body (CR3BP)' },
     ];
     for (const p of presetAliases) {
       if (p.keys.some((k) => lower.includes(k))) {

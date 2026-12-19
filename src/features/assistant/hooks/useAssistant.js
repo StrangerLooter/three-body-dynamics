@@ -121,7 +121,7 @@ export function useAssistant({ getSimulationState, getCommandActions }) {
   }, []);
 
   const streamAssistantReply = useCallback(
-    async ({ baseMessages, convId, isTemp, userPromptText, assistantId }) => {
+    async ({ baseMessages, modelMessages = null, convId, isTemp, userPromptText, assistantId }) => {
       const controller = new AbortController();
       abortControllerRef.current = controller;
       setLoading(true);
@@ -210,7 +210,7 @@ export function useAssistant({ getSimulationState, getCommandActions }) {
             model,
             mode,
             responseStyle: genParams.responseStyle,
-            messages: baseMessages,
+            messages: modelMessages || baseMessages,
             simulationSnapshot: ctx.text,
             generation: genParams,
             conversationId: convId,
@@ -309,7 +309,7 @@ export function useAssistant({ getSimulationState, getCommandActions }) {
   );
 
   const sendMessage = useCallback(
-    async (overrideText) => {
+    async (overrideText, options = {}) => {
       const text = (typeof overrideText === 'string' ? overrideText : input).trim();
       if (!text) return;
       if (abortControllerRef.current) abortControllerRef.current.abort();
@@ -317,6 +317,11 @@ export function useAssistant({ getSimulationState, getCommandActions }) {
       if (typeof overrideText !== 'string') setInput('');
 
       const convId = activeConv.id;
+      const prependMessages = Array.isArray(options?.prependMessages) ? options.prependMessages : [];
+      const actionContext = typeof options?.actionContext === 'string' ? options.actionContext.trim() : '';
+      const llmPromptText = actionContext
+        ? `${text}\n\n[Completed JARVIS actions before this question: ${actionContext}]`
+        : text;
       const userMsg = createMessage({
         conversationId: convId,
         role: 'user',
@@ -336,7 +341,10 @@ export function useAssistant({ getSimulationState, getCommandActions }) {
         parentTurnId: userMsg.id,
       });
 
-      const baseMessages = [...activeConv.messages, userMsg];
+      const baseMessages = [...activeConv.messages, ...prependMessages, userMsg];
+      const modelBaseMessages = actionContext
+        ? [...activeConv.messages, ...prependMessages, { ...userMsg, content: llmPromptText }]
+        : baseMessages;
       setActiveConv((prev) => ({
         ...prev,
         title: prev.title === 'New Physics Chat' ? deriveConversationTitle(baseMessages) : prev.title,
@@ -345,6 +353,7 @@ export function useAssistant({ getSimulationState, getCommandActions }) {
 
       await streamAssistantReply({
         baseMessages,
+        modelMessages: modelBaseMessages,
         convId,
         isTemp: temporaryChat,
         userPromptText: text,
@@ -585,6 +594,51 @@ export function useAssistant({ getSimulationState, getCommandActions }) {
       })
     : conversations;
 
+  const appendLocalTurn = useCallback(
+    async (userText, assistantText, modelTag = 'jarvis-control') => {
+      const cleanUser = String(userText || '').trim();
+      const cleanReply = String(assistantText || '').trim();
+      if (!cleanUser && !cleanReply) return [];
+      const convId = activeConvIdRef.current;
+      const additions = [];
+      if (cleanUser) {
+        additions.push(
+          createMessage({
+            conversationId: convId,
+            role: 'user',
+            content: cleanUser,
+            status: TURN_STATUSES.COMPLETE,
+            mode,
+          })
+        );
+      }
+      if (cleanReply) {
+        additions.push(
+          createMessage({
+            conversationId: convId,
+            role: 'assistant',
+            content: cleanReply,
+            status: TURN_STATUSES.COMPLETE,
+            model: modelTag,
+            mode,
+          })
+        );
+      }
+      setActiveConv((prev) => {
+        const nextMsgs = [...prev.messages, ...additions];
+        const updated = {
+          ...prev,
+          title: prev.title === 'New Physics Chat' ? deriveConversationTitle(nextMsgs) : prev.title,
+          messages: nextMsgs,
+        };
+        persistConv(updated);
+        return updated;
+      });
+      return additions;
+    },
+    [mode, persistConv]
+  );
+
   return {
     open,
     setOpen,
@@ -616,6 +670,7 @@ export function useAssistant({ getSimulationState, getCommandActions }) {
     sessionKey,
     updateSessionKey,
     sendMessage,
+    appendLocalTurn,
     cancelGeneration,
     regenerateMessage,
     editAndResend,

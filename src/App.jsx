@@ -50,6 +50,8 @@ import { WelcomeScreen } from './components/overlay/WelcomeScreen.jsx';
 import { ShortcutsModal } from './components/overlay/ShortcutsModal.jsx';
 import { WebglErrorModal } from './components/overlay/WebglErrorModal.jsx';
 import { WarningNotificationManager } from './components/hud/WarningNotificationManager.jsx';
+import { createAppAdapter } from './features/agent-control/adapters/appAdapter.js';
+import { HighlightOverlay } from './features/agent-control/components/HighlightOverlay.jsx';
 
 function makeInitialSimState(presetKey = 'solarSystem') {
   const preset = PRESETS[presetKey]();
@@ -248,6 +250,10 @@ export default function App({ initialEntered = false } = {}) {
     []
   );
   const commandActionsRef = useRef({});
+  const workspaceBridgeRef = useRef(null);
+  const uiStateRef = useRef(null);
+  const agentAdapterRef = useRef(null);
+  const [highlight, setHighlight] = useState(null);
   const getCommandActions = useCallback(() => commandActionsRef.current, []);
   const assistant = useAssistant({ getSimulationState, getCommandActions });
   const chatOpen = assistant.open;
@@ -442,6 +448,7 @@ export default function App({ initialEntered = false } = {}) {
     const presetDistances = {
       solarSystem: 7.0,
       solarSystemJPL: 9.5,
+      sunEarthJupiter: 11.5,
       figureEight: 6.5,
       lagrangeTriangle: 6.2,
       hierarchical: 7.2,
@@ -624,9 +631,9 @@ export default function App({ initialEntered = false } = {}) {
 
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
-      rootRef.current?.requestFullscreen?.().catch(() => {});
+      rootRef.current?.requestFullscreen?.().catch(() => { });
     } else {
-      document.exitFullscreen?.().catch(() => {});
+      document.exitFullscreen?.().catch(() => { });
     }
   };
 
@@ -711,7 +718,7 @@ export default function App({ initialEntered = false } = {}) {
       const url = encodeSimulationToUrl(simRef.current, `${window.location.origin}/app`);
       window.history.replaceState({}, '', `${window.location.pathname}${new URL(url).hash}`);
       if (navigator.clipboard?.writeText) {
-        navigator.clipboard.writeText(url).catch(() => {});
+        navigator.clipboard.writeText(url).catch(() => { });
       }
     } catch (err) {
       window.alert(`Could not build share URL: ${err.message}`);
@@ -750,43 +757,186 @@ export default function App({ initialEntered = false } = {}) {
     }));
   }, []);
 
-  // Wire narrow simulator command interface for Physics Copilot
+  // Keep latest UI snapshot accessible synchronously to Project JARVIS adapter
+  uiStateRef.current = ui;
+  const syncUi = (updater) => {
+    if (uiStateRef.current) {
+      uiStateRef.current = typeof updater === 'function' ? updater(uiStateRef.current) : updater;
+    }
+    setUi(updater);
+  };
+
+  // Wire narrow simulator command interface for Physics Copilot & Project JARVIS
   commandActionsRef.current = {
     play: () => {
       simRef.current.running = true;
-      setUi((p) => ({ ...p, running: true }));
+      syncUi((p) => ({ ...p, running: true }));
     },
     pause: () => {
       simRef.current.running = false;
-      setUi((p) => ({ ...p, running: false }));
+      syncUi((p) => ({ ...p, running: false }));
     },
-    reset: resetSim,
+    reset: () => {
+      resetSim();
+      if (uiStateRef.current) {
+        uiStateRef.current = {
+          ...uiStateRef.current,
+          running: false,
+          simTime: 0,
+          warning: null,
+          chaosSep: simRef.current.chaosInitialSep,
+          chaosLyap: null,
+        };
+      }
+    },
     step: stepOnce,
     setSpeed: (spd) => {
       simRef.current.speed = spd;
-      setUi((p) => ({ ...p, speed: spd }));
+      syncUi((p) => ({ ...p, speed: spd }));
     },
-    loadPreset: loadPreset,
-    setIntegrator: setIntegrator,
+    loadPreset: (key) => {
+      loadPreset(key);
+      if (uiStateRef.current) {
+        uiStateRef.current = {
+          ...uiStateRef.current,
+          running: false,
+          simTime: 0,
+          integrator: simRef.current.integrator,
+          speed: simRef.current.speed,
+          masses: [...simRef.current.masses],
+          presetKey: key,
+          camMode: 'auto',
+          selected: 0,
+          chaosOn: false,
+        };
+      }
+    },
+    setIntegrator: (method) => {
+      simRef.current.integrator = method;
+      syncUi((p) => ({ ...p, integrator: method }));
+    },
+    setCamMode: (mode) => {
+      camStateRef.current.mode = mode;
+      syncUi((p) => ({ ...p, camMode: mode }));
+    },
+    resetCamera: () => {
+      resetCamera();
+      if (uiStateRef.current) {
+        uiStateRef.current = { ...uiStateRef.current, camMode: 'auto' };
+      }
+    },
+    selectBody: (idx) => {
+      simRef.current.selected = idx;
+      syncUi((p) => ({ ...p, selected: idx }));
+    },
+    setVisualFlag: (flagKey, val) => {
+      simRef.current[flagKey] = Boolean(val);
+      syncUi((p) => ({ ...p, [flagKey]: Boolean(val) }));
+    },
     setTrails: (val) => {
       simRef.current.trailsOn = val;
-      setUi((p) => ({ ...p, trailsOn: val }));
+      syncUi((p) => ({ ...p, trailsOn: val }));
     },
-    enableChaos: enableChaosLab,
-    disableChaos: disableChaosLab,
+    clearTrails: clearTrails,
+    enableChaos: () => {
+      enableChaosLab();
+      if (uiStateRef.current) {
+        uiStateRef.current = { ...uiStateRef.current, chaosOn: true };
+      }
+    },
+    disableChaos: () => {
+      disableChaosLab();
+      if (uiStateRef.current) {
+        uiStateRef.current = { ...uiStateRef.current, chaosOn: false };
+      }
+    },
+    setChaosField: (key, value) => {
+      simRef.current[key] = value;
+      syncUi((p) => ({ ...p, [key]: value }));
+    },
+    setAdaptiveField: (key, value) => {
+      simRef.current[key] = value;
+      syncUi((p) => ({ ...p, [key]: value }));
+    },
+    flipVelocities: () => {
+      flipSimulationVelocities();
+      if (uiStateRef.current) {
+        uiStateRef.current = { ...uiStateRef.current, timeReversed: simRef.current.timeReversed };
+      }
+    },
+    setFieldMode: (mode) => {
+      simRef.current.fieldMode = mode;
+      syncUi((p) => ({ ...p, fieldMode: mode }));
+    },
     setVectors: (val) => {
       simRef.current.showVectors = val;
-      setUi((p) => ({ ...p, showVectors: val }));
+      syncUi((p) => ({ ...p, showVectors: val }));
     },
     setLagrange: (val) => {
       simRef.current.showLagrange = val;
-      setUi((p) => ({ ...p, showLagrange: val }));
+      syncUi((p) => ({ ...p, showLagrange: val }));
     },
-    setMass: (idx, m) => setMass(idx, m),
+    setMass: (idx, m) => {
+      setMass(idx, m);
+      if (uiStateRef.current) {
+        const masses = [...uiStateRef.current.masses];
+        masses[idx] = m;
+        uiStateRef.current = { ...uiStateRef.current, masses, energyError: 0 };
+      }
+    },
     setAudio: (muted) => {
       if (audio.isMuted !== muted) toggleAudio();
+      if (uiStateRef.current) {
+        uiStateRef.current = { ...uiStateRef.current, audioMuted: audio.isMuted };
+      }
+    },
+    setPanelOpen: (panel, visible) => {
+      const key = panel === 'left' ? 'panelLeft' : 'panelRight';
+      syncUi((p) => ({ ...p, [key]: Boolean(visible) }));
+    },
+    setAnalysisOpen: (open) => {
+      syncUi((p) => ({ ...p, analysisOpen: Boolean(open) }));
+    },
+    setAnalysisTab: (tab) => {
+      syncUi((p) => ({ ...p, analysisOpen: true, analysisTab: tab }));
+    },
+    setWorkspaceOpen: (open) => {
+      syncUi((p) => ({ ...p, workspaceOpen: Boolean(open) }));
+    },
+    exportCSV: handleExportCSV,
+    exportJSON: handleExportJSON,
+    copyShareUrl: handleCopyShareUrl,
+    restoreSimBackup: (backup) => {
+      if (!backup?.sim) return;
+      const restored = JSON.parse(JSON.stringify(backup.sim));
+      simRef.current = restored;
+      sysBRef.current = backup.sysB ? JSON.parse(JSON.stringify(backup.sysB)) : null;
+      clearTrails();
+      clearHistoryArrays();
+      syncUi((p) => ({
+        ...p,
+        running: Boolean(restored.running),
+        simTime: restored.simTime || 0,
+        integrator: restored.integrator,
+        speed: restored.speed,
+        masses: [...restored.masses],
+        presetKey: restored.presetKey,
+        chaosOn: Boolean(restored.chaosOn),
+        selected: restored.selected ?? 0,
+      }));
     },
   };
+
+  if (!agentAdapterRef.current) {
+    agentAdapterRef.current = createAppAdapter({
+      getSim: () => simRef.current,
+      getUi: () => uiStateRef.current,
+      getSysB: () => sysBRef.current,
+      actionsRef: commandActionsRef,
+      workspaceBridgeRef,
+      onHighlight: (hl) => setHighlight(hl),
+    });
+  }
 
   useKeyboardShortcuts({
     enabled: entered,
@@ -1080,6 +1230,9 @@ export default function App({ initialEntered = false } = {}) {
             onSetIntegrator={setIntegrator}
             onSetSpeed={setSpeed}
             onToggleFlag={toggleFlag}
+            onRegisterControl={(api) => {
+              workspaceBridgeRef.current = api;
+            }}
           />
         </Suspense>
       )}
@@ -1089,6 +1242,7 @@ export default function App({ initialEntered = false } = {}) {
         <Suspense fallback={null}>
           <ChatPanel
             assistant={assistant}
+            agentAdapter={agentAdapterRef.current}
             onClose={() => {
               setChatOpen(false);
               assistant.stopNarrate();
@@ -1098,6 +1252,11 @@ export default function App({ initialEntered = false } = {}) {
             telemetry={ui}
           />
         </Suspense>
+      )}
+
+      {/* Non-intercepting Project JARVIS Highlight Overlay */}
+      {highlight && (
+        <HighlightOverlay highlight={highlight} onClear={() => setHighlight(null)} />
       )}
 
       {/* Keyboard Shortcuts Cheat Sheet Modal */}

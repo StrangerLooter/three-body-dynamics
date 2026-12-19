@@ -17,7 +17,7 @@ export function TransportBar({
   onToggleRight,
 }) {
   return (
-    <div className="absolute bottom-0 left-0 right-0 z-30 bg-[#040812]/95 border-t-2 border-cyan-400/30 pt-1.5 pb-[calc(0.375rem+var(--safe-bottom)+var(--overscan))] pl-[calc(0.5rem+var(--safe-left)+var(--overscan))] pr-[calc(0.5rem+var(--safe-right)+var(--overscan))] text-xs text-slate-200 font-mono shadow-[0_-4px_20px_rgba(0,0,0,0.6)] select-none">
+    <div data-agent-id="transport-bar" className="absolute bottom-0 left-0 right-0 z-30 bg-[#040812]/95 border-t-2 border-cyan-400/30 pt-1.5 pb-[calc(0.375rem+var(--safe-bottom)+var(--overscan))] pl-[calc(0.5rem+var(--safe-left)+var(--overscan))] pr-[calc(0.5rem+var(--safe-right)+var(--overscan))] text-xs text-slate-200 font-mono shadow-[0_-4px_20px_rgba(0,0,0,0.6)] select-none">
       <div className="max-w-[1800px] mx-auto w-full flex items-center gap-1.5 sm:gap-2.5">
         <SmallBtn onClick={onReset} label="Reset simulation to initial conditions (R)" className="min-h-[38px] sm:min-h-0 min-w-[38px] sm:min-w-0">
           ⟲

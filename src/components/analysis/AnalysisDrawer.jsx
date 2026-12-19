@@ -105,6 +105,7 @@ export function AnalysisDrawer({
 
   return (
     <div
+      data-agent-id="analysis-drawer"
       className={`fixed md:absolute left-[var(--safe-left)] right-[var(--safe-right)] bottom-[calc(var(--transport-h)+var(--safe-bottom)+var(--overscan))] z-[25] h-[min(62vh,22rem)] md:h-64 bg-[#060d1a]/95 backdrop-blur-md border-t-2 border-cyan-400/25 transition-transform duration-300 font-mono shadow-[0_-10px_30px_rgba(0,0,0,0.7)] ${
         open ? 'translate-y-0 pointer-events-auto' : 'translate-y-[115%] pointer-events-none'
       }`}

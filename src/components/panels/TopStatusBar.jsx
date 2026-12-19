@@ -33,7 +33,7 @@ export function TopStatusBar({
     CAMERA_MODES.find((m) => m.key === camMode)?.label || camMode.toUpperCase();
 
   return (
-    <div className="absolute top-0 left-0 right-0 flex items-center justify-between pt-[calc(0.5rem+var(--safe-top))] pb-2 pl-[calc(0.75rem+var(--safe-left)+var(--overscan))] pr-[calc(0.75rem+var(--safe-right)+var(--overscan))] bg-black/50 backdrop-blur-md border-b border-white/10 text-xs text-slate-300 z-30 font-mono select-none">
+    <div data-agent-id="top-status-bar" className="absolute top-0 left-0 right-0 flex items-center justify-between pt-[calc(0.5rem+var(--safe-top))] pb-2 pl-[calc(0.75rem+var(--safe-left)+var(--overscan))] pr-[calc(0.75rem+var(--safe-right)+var(--overscan))] bg-black/50 backdrop-blur-md border-b border-white/10 text-xs text-slate-300 z-30 font-mono select-none">
       {/* Title & Status Indicator */}
       <div className="flex items-center gap-2 sm:gap-4 min-w-0">
         <span className="tracking-[0.12em] sm:tracking-[0.25em] text-slate-100 font-semibold truncate">

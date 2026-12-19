@@ -34,6 +34,7 @@ export function WorkspaceShell({
   onSetIntegrator,
   onSetSpeed,
   onToggleFlag,
+  onRegisterControl,
 }) {
   const [layout, dispatch] = useReducer(workspaceReducer, undefined, () =>
     loadWorkspaceLayout(
@@ -53,6 +54,29 @@ export function WorkspaceShell({
   useEffect(() => {
     saveWorkspaceLayout(layout);
   }, [layout]);
+
+  const layoutRef = React.useRef(layout);
+  layoutRef.current = layout;
+
+  useEffect(() => {
+    if (!onRegisterControl) return undefined;
+    const api = {
+      dispatch: (action) => {
+        const vp =
+          typeof window !== 'undefined'
+            ? { width: window.innerWidth, height: window.innerHeight }
+            : { width: 1280, height: 720 };
+        const fullAction = { ...action, viewport: action.viewport || vp };
+        const nextLayout = workspaceReducer(layoutRef.current, fullAction);
+        layoutRef.current = nextLayout;
+        saveWorkspaceLayout(nextLayout);
+        dispatch(fullAction);
+      },
+      getLayout: () => layoutRef.current,
+    };
+    onRegisterControl(api);
+    return () => onRegisterControl(null);
+  }, [onRegisterControl]);
 
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth < 768);
@@ -457,6 +481,7 @@ export function WorkspaceShell({
     <div
       role="region"
       aria-label="Scientific Workspace Dashboard"
+      data-agent-id="workspace-shell"
       className="fixed inset-0 top-[calc(var(--topbar-h)+var(--safe-top))] bottom-[calc(var(--transport-h)+var(--safe-bottom))] z-[35] bg-[#02050c]/92 backdrop-blur-md flex flex-col font-mono select-none"
     >
       {/* OS Top Command Bar */}

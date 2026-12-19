@@ -65,6 +65,7 @@ export function LeftControlPanel({
 }) {
   return (
     <div
+      data-agent-id="left-control-panel"
       className={`fixed md:absolute z-20 transition-transform duration-300 select-none font-mono
         left-[var(--safe-left)] right-[var(--safe-right)] bottom-[calc(var(--transport-h)+var(--safe-bottom))] max-h-[68vh]
         md:right-auto md:max-h-none md:top-[calc(var(--topbar-h)+var(--safe-top)+var(--overscan))] md:bottom-[calc(var(--transport-h)+var(--safe-bottom)+var(--overscan))] md:left-[calc(var(--safe-left)+var(--overscan))]
@@ -188,6 +189,7 @@ export function LeftControlPanel({
         </Section>
 
         {/* PRESETS */}
+        <div data-agent-id="preset-selector">
         <Section title="ORBIT PRESETS" collapsible defaultOpen={true}>
           <div className="grid grid-cols-1 gap-1">
             <PresetBtn
@@ -237,8 +239,10 @@ export function LeftControlPanel({
             </PresetBtn>
           </div>
         </Section>
+        </div>
 
         {/* PHYSICS */}
+        <div data-agent-id="integrator-select">
         <Section title="PHYSICS ENGINE" collapsible defaultOpen={false}>
           <Row label="INTEGRATOR">
             <select
@@ -291,6 +295,7 @@ export function LeftControlPanel({
             </div>
           )}
         </Section>
+        </div>
 
         {/* CAMERA */}
         <Section title="CAMERA MODES" collapsible defaultOpen={false}>
@@ -330,6 +335,7 @@ export function LeftControlPanel({
         </Section>
 
         {/* CHAOS LAB */}
+        <div data-agent-id="chaos-lab-section">
         <Section title="CHAOS LAB" collapsible defaultOpen={false}>
           <Row label="EPSILON">
             <MiniInput
@@ -419,8 +425,10 @@ export function LeftControlPanel({
             </div>
           )}
         </Section>
+        </div>
 
         {/* BODY MASS */}
+        <div data-agent-id="body-masses-section">
         <Section title="BODY MASSES" collapsible defaultOpen={false}>
           {[0, 1, 2].map((i) => (
             <div key={i} className="mb-1.5">
@@ -443,6 +451,7 @@ export function LeftControlPanel({
             </div>
           ))}
         </Section>
+        </div>
       </div>
     </div>
   );

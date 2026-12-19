@@ -31,6 +31,7 @@ export function RightTelemetryPanel({
 
   return (
     <div
+      data-agent-id="right-telemetry-panel"
       className={`fixed md:absolute z-20 transition-transform duration-300 select-none font-mono
         left-[var(--safe-left)] right-[var(--safe-right)] bottom-[calc(var(--transport-h)+var(--safe-bottom))] max-h-[68vh]
         md:left-auto md:max-h-none md:top-[calc(var(--topbar-h)+var(--safe-top)+var(--overscan))] md:bottom-[calc(var(--transport-h)+var(--safe-bottom)+var(--overscan))] md:right-[calc(var(--safe-right)+var(--overscan))]

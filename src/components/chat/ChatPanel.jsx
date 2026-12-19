@@ -7,6 +7,8 @@ import { useSpeechOutput } from '../../features/assistant/hooks/useSpeechOutput.
 import { useVoiceInput } from '../../features/assistant/hooks/useVoiceInput.js';
 import { VoiceSettings } from '../../features/assistant/components/VoiceSettings.jsx';
 import { VoiceInputButton } from '../../features/assistant/components/VoiceInputButton.jsx';
+import { useAgentControl } from '../../features/agent-control/hooks/useAgentControl.js';
+import { VoiceControlPanel } from '../../features/agent-control/components/VoiceControlPanel.jsx';
 
 const STARTER_PROMPTS = [
   { label: 'Explain Current Orbit', text: 'Explain what is currently happening in this simulation — orbital configuration, invariants, and stability.' },
@@ -17,6 +19,7 @@ const STARTER_PROMPTS = [
 
 export function ChatPanel({
   assistant,
+  agentAdapter,
   onClose,
   onOpenApiKeyModal,
   telemetry,
@@ -58,6 +61,7 @@ export function ChatPanel({
     deleteConversation,
     exportCurrentConversation,
     importConversationJSON,
+    appendLocalTurn,
     narrateActive,
     startNarrate,
     stopNarrate,
@@ -66,6 +70,7 @@ export function ChatPanel({
   const [isWide, setIsWide] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [jarvisOpen, setJarvisOpen] = useState(false);
   const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
   const [editingMsgId, setEditingMsgId] = useState(null);
@@ -82,6 +87,17 @@ export function ChatPanel({
   const lastAutoReadIdRef = useRef(null);
 
   const speech = useSpeechOutput();
+  const agent = useAgentControl({
+    adapter: agentAdapter,
+    onFallbackToLlm: (text, meta) => sendMessage(text, { actionContext: meta?.actionSummary || '' }),
+    onTranscriptTurn: (userText, source, replyText) => {
+      appendLocalTurn?.(
+        userText,
+        replyText,
+        source === 'workflow' ? 'jarvis-workflow' : 'jarvis-voice'
+      );
+    },
+  });
   const voiceInput = useVoiceInput({
     onTranscript: (text) => {
       setInput((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text));
@@ -132,9 +148,31 @@ export function ChatPanel({
     }
   }, [messages, loading]);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e?.preventDefault?.();
-    if (!input.trim() || loading) return;
+    const text = input.trim();
+    if (!text || loading) return;
+    if (agentAdapter) {
+      setInput('');
+      const res = await agent.submitCommand(text, {
+        source: 'text',
+        speak: Boolean(agent.voiceState?.active),
+        deferFallback: true,
+      });
+      if (res && res.status === 'delegated_llm') {
+        sendMessage(res.text || text);
+      } else if (res && res.status !== 'empty') {
+        const added = await appendLocalTurn?.(text, res.summary || 'Done.', 'jarvis-control');
+        if (res.followUpQuestion) {
+          sendMessage(res.followUpQuestion, {
+            prependMessages: Array.isArray(added) ? added : [],
+            actionContext: res.summary || '',
+          });
+        }
+      }
+      setTimeout(() => inputRef.current?.focus(), 0);
+      return;
+    }
     sendMessage();
     setTimeout(() => inputRef.current?.focus(), 0);
   };
@@ -210,6 +248,19 @@ export function ChatPanel({
         <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
+            onClick={() => { setJarvisOpen((v) => !v); }}
+            title="Toggle Project JARVIS Voice Control Engine"
+            aria-label="Toggle JARVIS voice control"
+            aria-pressed={jarvisOpen}
+            className={`px-2 py-1 text-[10px] rounded border font-mono transition-colors ${jarvisOpen || agent.voiceState?.active
+                ? 'border-cyan-400/70 text-cyan-200 bg-cyan-500/15'
+                : 'border-[#2A2A34] text-[#B8B8C4] hover:text-white hover:border-cyan-400/50'
+              }`}
+          >
+            JARVIS
+          </button>
+          <button
+            type="button"
             onClick={() => newChat(temporaryChat)}
             title="New Chat"
             aria-label="New chat"
@@ -260,6 +311,24 @@ export function ChatPanel({
           </button>
         </div>
       </div>
+
+      {/* Project JARVIS Voice Control Engine Drawer (shows automatically when confirmation or voice is active) */}
+      {(jarvisOpen || agent.voiceState?.active || agent.status?.pendingConfirmation) && (
+        <VoiceControlPanel
+          status={agent.status}
+          voiceState={agent.voiceState}
+          onStartVoice={agent.startVoice}
+          onStopVoice={agent.stopVoice}
+          onToggleMute={agent.toggleMute}
+          onToggleContinuous={agent.toggleContinuous}
+          onBargeIn={agent.bargeIn}
+          onSetMode={agent.setMode}
+          onConfirm={agent.confirmPending}
+          onDeny={agent.denyPending}
+          onUndo={agent.undo}
+          onRunWorkflow={agent.runWorkflow}
+        />
+      )}
 
       {/* Collapsible Settings Popover */}
       {settingsOpen && (
@@ -363,6 +432,7 @@ export function ChatPanel({
             settings={speech.settings}
             capabilities={speech.capabilities}
             ttsState={speech.ttsState}
+            ttsStatusText={speech.ttsStatusText}
             onUpdate={speech.updateSettings}
             onPreview={speech.previewVoice}
             onStop={speech.stop}
@@ -627,13 +697,19 @@ export function ChatPanel({
                       </button>
                       {speech.speakingMessageId === m.id && speech.ttsState !== 'idle' ? (
                         <>
-                          <button
-                            type="button"
-                            onClick={() => (speech.ttsState === 'paused' ? speech.resume() : speech.pause())}
-                            className="text-cyan-300 hover:text-cyan-200"
-                          >
-                            {speech.ttsState === 'paused' ? 'Resume' : 'Pause'}
-                          </button>
+                          {speech.ttsState === 'loading' ? (
+                            <span className="text-cyan-300 font-mono">
+                              {speech.ttsStatusText || 'Preparing neural voice…'}
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => (speech.ttsState === 'paused' ? speech.resume() : speech.pause())}
+                              className="text-cyan-300 hover:text-cyan-200"
+                            >
+                              {speech.ttsState === 'paused' ? 'Resume' : 'Pause'}
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => speech.stop()}
