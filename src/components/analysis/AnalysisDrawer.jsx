@@ -8,6 +8,8 @@ import {
   verifyCentralConfiguration,
   runBatchSweep,
   batchSweepToCSV,
+  runIntegratorComparison,
+  validationReportToMarkdown,
   vLen,
 } from '../../physics/index.js';
 import { downloadTextFile } from '../../services/exportService.js';
@@ -22,6 +24,7 @@ export const ANALYSIS_TABS = [
   { key: 'error', label: 'NUMERICAL ERROR' },
   { key: 'chaos', label: 'CHAOS LAB' },
   { key: 'research', label: 'RESEARCH & BATCH' },
+  { key: 'validation', label: 'VALIDATION LAB' },
 ];
 
 export function AnalysisDrawer({
@@ -40,6 +43,8 @@ export function AnalysisDrawer({
   const [sweepResult, setSweepResult] = useState(null);
   const [sweepSeed, setSweepSeed] = useState(1337);
   const [sweepRuns, setSweepRuns] = useState(8);
+  const [valScenario, setValScenario] = useState('circularKepler');
+  const [valReport, setValReport] = useState(null);
   const H = history || {};
   let series = [];
   let note = '';
@@ -176,7 +181,87 @@ export function AnalysisDrawer({
 
       {/* Chart Canvas Viewport or Research Panel */}
       <div className="px-3 py-1 flex-1 min-h-0 overflow-y-auto custom-scrollbar">
-        {tab === 'research' ? (
+        {tab === 'validation' ? (
+          <div className="py-1 space-y-2 text-[11px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-black/40 border border-white/10 p-2">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] text-cyan-300 font-semibold tracking-wider">VALIDATION LABORATORY</span>
+                <select
+                  aria-label="Validation benchmark scenario"
+                  value={valScenario}
+                  onChange={(e) => setValScenario(e.target.value)}
+                  className="bg-black border border-white/20 text-slate-200 px-2 py-0.5 text-[10px]"
+                >
+                  <option value="circularKepler">Two-Body Circular Kepler (Analytical)</option>
+                  <option value="figureEight">Chenciner–Montgomery Figure-8</option>
+                  <option value="lagrangeTriangle">Lagrange Equilateral Triangle</option>
+                  <option value="current">Current Live Simulation State</option>
+                </select>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const rep = runIntegratorComparison({
+                      scenarioKey: valScenario,
+                      customState: simState?.state,
+                      customMasses: simState?.masses,
+                      G: simState?.G,
+                      softeningSq: simState?.softeningSq ?? SOFTENING_SQ,
+                    });
+                    setValReport(rep);
+                  }}
+                  className="px-2.5 py-0.5 border border-cyan-400/60 bg-cyan-400/15 text-cyan-200 hover:bg-cyan-400/25 text-[10px]"
+                >
+                  Run Comparison
+                </button>
+                {valReport && (
+                  <button
+                    type="button"
+                    onClick={() => downloadTextFile(validationReportToMarkdown(valReport), `validation-${valReport.scenarioKey}.md`, 'text/markdown')}
+                    className="px-2 py-0.5 border border-white/20 text-slate-200 hover:text-cyan-200 text-[10px]"
+                  >
+                    Download MD Report
+                  </button>
+                )}
+              </div>
+            </div>
+            {valReport ? (
+              <div className="overflow-x-auto border border-white/10 bg-black/50">
+                <table className="w-full text-left border-collapse text-[10px] tabular-nums">
+                  <thead>
+                    <tr className="border-b border-white/15 text-cyan-300 bg-black/60">
+                      <th className="px-2 py-1">Method</th>
+                      <th className="px-2 py-1">Pos Error</th>
+                      <th className="px-2 py-1">Rel |ΔE|</th>
+                      <th className="px-2 py-1">|ΔP|</th>
+                      <th className="px-2 py-1">|ΔL|</th>
+                      <th className="px-2 py-1">Evals</th>
+                      <th className="px-2 py-1">Acc/Rej</th>
+                      <th className="px-2 py-1">ms</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {valReport.rows.map((r) => (
+                      <tr key={r.method} className="border-b border-white/5 text-slate-300">
+                        <td className="px-2 py-1 font-semibold text-slate-100">{r.method}</td>
+                        <td className="px-2 py-1">{r.posError.toExponential(2)}</td>
+                        <td className="px-2 py-1">{r.relEnergyError.toExponential(2)}</td>
+                        <td className="px-2 py-1">{r.momentumError.toExponential(1)}</td>
+                        <td className="px-2 py-1">{r.angMomentumError.toExponential(1)}</td>
+                        <td className="px-2 py-1">{r.forceEvaluations}</td>
+                        <td className="px-2 py-1">{r.acceptedSteps}/{r.rejectedSteps}</td>
+                        <td className="px-2 py-1">{r.runtimeMs}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="text-slate-500 text-[10px] px-1">Select a scenario and click Run Comparison to benchmark Euler, Verlet, RK4, Yoshida4, Step-Doubling, and DOPRI45 on identical initial conditions.</div>
+            )}
+          </div>
+        ) : tab === 'research' ? (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 py-1 text-[11px]">
             {/* Jacobi Coordinates & Central Configuration */}
             <div className="bg-black/40 border border-white/10 p-2 space-y-1">

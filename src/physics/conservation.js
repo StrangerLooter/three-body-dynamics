@@ -89,3 +89,11 @@ export function computePairDistances(state) {
     pairs: { d01, d02, d12 },
   };
 }
+
+/**
+ * Guarded relative energy error: |E(t) - E(0)| / max(|E(0)|, E_scale).
+ */
+export function computeRelativeEnergyError(energyNow, energyInitial, energyScale = 1e-6) {
+  const denom = Math.max(Math.abs(energyInitial || 0), energyScale);
+  return Math.abs(energyNow - energyInitial) / denom;
+}

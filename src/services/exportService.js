@@ -1,4 +1,5 @@
 import { EXPORT_KEYS } from '../constants/exportKeys.js';
+import { computeCharacteristicScales } from '../physics/units.js';
 
 export function buildExportCSV(H = {}) {
   const n = H?.t ? H.t.length : 0;
@@ -44,19 +45,34 @@ export function buildExperimentJSON(sim, H = {}, meta = {}) {
     appVersion: meta.appVersion || '1.0.0',
     config: {
       presetKey: sim?.presetKey || 'custom',
+      units: sim?.units || 'Normalized (G = 1)',
+      frame: sim?.frame || 'Barycentric',
       masses: [...(sim?.masses || [])],
       radii: [...(sim?.radii || [])],
       G: sim?.G ?? 1,
       softeningSq: sim?.softeningSq ?? 1e-4,
+      softeningLength: Math.sqrt(Math.max(0, sim?.softeningSq ?? 1e-4)),
+      characteristicScales: computeCharacteristicScales({
+        masses: sim?.masses || [1, 1, 1],
+        G: sim?.G ?? 1,
+        unitKey: (sim?.units || '').includes('AU') ? 'astronomical' : 'normalized',
+      }),
       integrator: sim?.integrator || 'rk4',
       dt: sim?.dt ?? 0.006,
       adaptiveOn: !!sim?.adaptiveOn,
+      adaptiveMethod: sim?.adaptiveMethod || 'dopri45',
       dtMin: sim?.dtMin ?? 0.0005,
       dtMax: sim?.dtMax ?? 0.02,
       tolerance: sim?.tolerance ?? 1e-6,
       atolPosition: sim?.atolPosition ?? sim?.tolerance ?? 1e-6,
       atolVelocity: sim?.atolVelocity ?? sim?.tolerance ?? 1e-6,
       speed: sim?.speed ?? 1,
+      seed: sim?.seed ?? 1337,
+    },
+    provenance: {
+      source: sim?.provenance || (sim?.presetKey === 'solarSystemJPL' ? 'NASA/JPL Horizons DE441 J2000.0 (3-body subset)' : 'Internal benchmark / user configuration'),
+      modelScope: 'Softened or idealized Newtonian 3-body point-mass gravity',
+      runtime: typeof navigator !== 'undefined' ? navigator.userAgent : 'Node.js',
     },
     initialState: sim?.initialState ? JSON.parse(JSON.stringify(sim.initialState)) : null,
     currentState: sim?.state ? JSON.parse(JSON.stringify(sim.state)) : null,

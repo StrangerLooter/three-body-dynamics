@@ -46,3 +46,53 @@ export function metersToAu(meters) {
 export function getUnitLabels(unitKey = 'normalized') {
   return UNIT_SYSTEMS[unitKey] || UNIT_SYSTEMS.normalized;
 }
+
+/**
+ * Compute characteristic scales (M*, L*, T*, V*, E*) for a gravitational system
+ * where G_tilde = 1 in nondimensional coordinates: T* = sqrt(L*^3 / (G * M*)).
+ */
+export function computeCharacteristicScales({
+  masses = [1, 1, 1],
+  LStar = 1.0,
+  G = 1.0,
+  unitKey = 'normalized',
+} = {}) {
+  const MStar = masses.reduce((a, b) => a + b, 0) || 1.0;
+  const safeL = LStar > 0 ? LStar : 1.0;
+  const safeG = G > 0 ? G : 1.0;
+  const TStar = Math.sqrt((safeL ** 3) / (safeG * MStar));
+  const VStar = safeL / TStar;
+  const EStar = (safeG * MStar * MStar) / safeL;
+  return {
+    unitKey,
+    units: getUnitLabels(unitKey),
+    G: safeG,
+    MStar,
+    LStar: safeL,
+    TStar,
+    VStar,
+    EStar,
+  };
+}
+
+export function nondimensionalizeState(state, masses, scales) {
+  const { MStar, LStar, VStar } = scales;
+  return {
+    masses: masses.map((m) => m / MStar),
+    state: {
+      pos: state.pos.map((p) => [p[0] / LStar, p[1] / LStar, p[2] / LStar]),
+      vel: state.vel.map((v) => [v[0] / VStar, v[1] / VStar, v[2] / VStar]),
+    },
+  };
+}
+
+export function redimensionalizeState(state, masses, scales) {
+  const { MStar, LStar, VStar } = scales;
+  return {
+    masses: masses.map((m) => m * MStar),
+    state: {
+      pos: state.pos.map((p) => [p[0] * LStar, p[1] * LStar, p[2] * LStar]),
+      vel: state.vel.map((v) => [v[0] * VStar, v[1] * VStar, v[2] * VStar]),
+    },
+  };
+}
