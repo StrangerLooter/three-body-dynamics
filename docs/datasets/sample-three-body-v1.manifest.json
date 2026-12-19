@@ -1,0 +1,226 @@
+{
+  "datasetId": "tbd-sample-reference-v1",
+  "description": "Small reproducible Phase 1 reference dataset fixture covering fixed_unscaled, adaptive_dopri45, adaptive_rk4_sd, astronomical units, OOD chaos, and labeled singularity failure.",
+  "schemaVersion": "1.0.0",
+  "generatorVersion": "1.0.0",
+  "createdAt": "2026-12-19T00:00:00.000Z",
+  "softeningConvention": "plummer_epsilon_squared",
+  "methodLabel": "reference-numerical",
+  "trajectoryCount": 8,
+  "totalSamples": 122,
+  "cancelled": false,
+  "terminationCounts": {
+    "completed": 7,
+    "singularity": 1
+  },
+  "stepPolicyCounts": {
+    "fixed_unscaled": 4,
+    "adaptive_dopri45": 3,
+    "adaptive_rk4_sd": 1
+  },
+  "maxRelEnergyDrift": 0.0000184652253243054,
+  "splitMetadata": {
+    "splitStrategy": "grouped",
+    "groupBy": [
+      "familyId",
+      "regimeId",
+      "seed"
+    ],
+    "groupKeyMode": "disjoint",
+    "ratios": {
+      "train": 0.6,
+      "val": 0.2,
+      "test": 0.2
+    },
+    "splitSeed": 2026,
+    "oodRegimes": [
+      "chaotic_scattering",
+      "singular_failure"
+    ],
+    "oodFamilies": [],
+    "oodSeeds": [],
+    "clusterCount": 7,
+    "oodClusterCount": 2,
+    "counts": {
+      "train": 4,
+      "val": 1,
+      "test": 1,
+      "ood": 2,
+      "unassigned": 0
+    }
+  },
+  "checksumAlgorithm": "SHA-256",
+  "checksum": "23d27dc58caca9108313325029a3c5e8836f6137d9ef1efaaf4212679981672b",
+  "datasetFile": "sample-three-body-v1.json",
+  "datasetBytesUtf8": 265126,
+  "trajectories": [
+    {
+      "id": "figureEight_yoshida4_s101",
+      "split": "train",
+      "splitGroup": {
+        "familyId": "fam_fig8",
+        "regimeId": "periodic_choreography",
+        "seed": 101
+      },
+      "presetKey": "figureEight",
+      "unitKey": "normalized",
+      "stepPolicy": "fixed_unscaled",
+      "integrator": "yoshida4",
+      "softeningConvention": "plummer_epsilon_squared",
+      "softeningSq": 0,
+      "softeningLength": 0,
+      "sampleCount": 21,
+      "terminationReason": "completed",
+      "maxAbsRelEnergyError": 6.990347151903715e-9,
+      "maxAngularMomentumDrift": 2.1094237467877974e-15,
+      "verificationStatus": "recurrence-verified"
+    },
+    {
+      "id": "figureEight_dopri45_s101",
+      "split": "train",
+      "splitGroup": {
+        "familyId": "fam_fig8",
+        "regimeId": "periodic_choreography",
+        "seed": 101
+      },
+      "presetKey": "figureEight",
+      "unitKey": "normalized",
+      "stepPolicy": "adaptive_dopri45",
+      "integrator": "dopri45",
+      "softeningConvention": "plummer_epsilon_squared",
+      "softeningSq": 0,
+      "softeningLength": 0,
+      "sampleCount": 21,
+      "terminationReason": "completed",
+      "maxAbsRelEnergyError": 2.6185255847079022e-8,
+      "maxAngularMomentumDrift": 2.1616270662327963e-8,
+      "verificationStatus": "recurrence-verified"
+    },
+    {
+      "id": "lagrangeTriangle_yoshida4_s202",
+      "split": "test",
+      "splitGroup": {
+        "familyId": "fam_lagrange",
+        "regimeId": "central_configuration",
+        "seed": 202
+      },
+      "presetKey": "lagrangeTriangle",
+      "unitKey": "normalized",
+      "stepPolicy": "fixed_unscaled",
+      "integrator": "yoshida4",
+      "softeningConvention": "plummer_epsilon_squared",
+      "softeningSq": 0,
+      "softeningLength": 0,
+      "sampleCount": 21,
+      "terminationReason": "completed",
+      "maxAbsRelEnergyError": 1.2819751242557092e-15,
+      "maxAngularMomentumDrift": 1.3322676295501878e-15,
+      "verificationStatus": "equilibrium-verified"
+    },
+    {
+      "id": "hierarchical_dopri45_s303",
+      "split": "train",
+      "splitGroup": {
+        "familyId": "fam_hierarchical",
+        "regimeId": "hierarchical_triple",
+        "seed": 303
+      },
+      "presetKey": "hierarchical",
+      "unitKey": "normalized",
+      "stepPolicy": "adaptive_dopri45",
+      "integrator": "dopri45",
+      "softeningConvention": "plummer_epsilon_squared",
+      "softeningSq": 0.0001,
+      "softeningLength": 0.01,
+      "sampleCount": 16,
+      "terminationReason": "completed",
+      "maxAbsRelEnergyError": 3.0439580870561814e-8,
+      "maxAngularMomentumDrift": 3.107548274156663e-8,
+      "verificationStatus": "illustrative-only"
+    },
+    {
+      "id": "restricted_rk4sd_s404",
+      "split": "train",
+      "splitGroup": {
+        "familyId": "fam_cr3bp",
+        "regimeId": "cr3bp",
+        "seed": 404
+      },
+      "presetKey": "restricted",
+      "unitKey": "normalized",
+      "stepPolicy": "adaptive_rk4_sd",
+      "integrator": "stepDoubling",
+      "softeningConvention": "plummer_epsilon_squared",
+      "softeningSq": 0.0001,
+      "softeningLength": 0.01,
+      "sampleCount": 16,
+      "terminationReason": "completed",
+      "maxAbsRelEnergyError": 0.0000184652253243054,
+      "maxAngularMomentumDrift": 0.0000021673993389160497,
+      "verificationStatus": "cr3bp-verified"
+    },
+    {
+      "id": "sunEarthJupiter_yoshida4_s505",
+      "split": "val",
+      "splitGroup": {
+        "familyId": "fam_kej",
+        "regimeId": "astronomical_subset",
+        "seed": 505
+      },
+      "presetKey": "sunEarthJupiter",
+      "unitKey": "astronomical",
+      "stepPolicy": "fixed_unscaled",
+      "integrator": "yoshida4",
+      "softeningConvention": "plummer_epsilon_squared",
+      "softeningSq": 0,
+      "softeningLength": 0,
+      "sampleCount": 11,
+      "terminationReason": "completed",
+      "maxAbsRelEnergyError": 8.096155850110046e-13,
+      "maxAngularMomentumDrift": 2.42861286636753e-17,
+      "verificationStatus": "unit-benchmark-verified"
+    },
+    {
+      "id": "chaos_dopri45_s909",
+      "split": "ood",
+      "splitGroup": {
+        "familyId": "fam_chaos_ood",
+        "regimeId": "chaotic_scattering",
+        "seed": 909
+      },
+      "presetKey": "chaos",
+      "unitKey": "normalized",
+      "stepPolicy": "adaptive_dopri45",
+      "integrator": "dopri45",
+      "softeningConvention": "plummer_epsilon_squared",
+      "softeningSq": 0.0001,
+      "softeningLength": 0.01,
+      "sampleCount": 16,
+      "terminationReason": "completed",
+      "maxAbsRelEnergyError": 0.0000032107956929811228,
+      "maxAngularMomentumDrift": 1.7696871017578526e-7,
+      "verificationStatus": "illustrative-only"
+    },
+    {
+      "id": "singularity_demo_s999",
+      "split": "ood",
+      "splitGroup": {
+        "familyId": "fam_singularity_ood",
+        "regimeId": "singular_failure",
+        "seed": 999
+      },
+      "presetKey": "custom",
+      "unitKey": "normalized",
+      "stepPolicy": "fixed_unscaled",
+      "integrator": "yoshida4",
+      "softeningConvention": "plummer_epsilon_squared",
+      "softeningSq": 0,
+      "softeningLength": 0,
+      "sampleCount": 0,
+      "terminationReason": "singularity",
+      "maxAbsRelEnergyError": 0,
+      "maxAngularMomentumDrift": 0,
+      "verificationStatus": "failure-fixture"
+    }
+  ]
+}
