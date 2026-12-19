@@ -80,13 +80,18 @@ export function buildSimulationContext(sim, sysB = null, { detail = 'compact' } 
  * Always preserves the newest user message and fits as many recent complete turns
  * as possible within `maxChars` (~4 chars/token conservative budget).
  */
+function compactHistoricalContent(content) {
+  return content.replace(/(?:^\|.*\|\r?\n){4,}/gm, '[historical table compacted]\n');
+}
+
 export function applyContextBudget(messages = [], { maxMessages = 16, maxChars = 14000 } = {}) {
-  const clean = messages
-    .filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim().length > 0)
-    .map((m) => ({
-      role: m.role,
-      content: m.content.slice(0, 8000),
-    }));
+  const filtered = messages.filter(
+    (m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim().length > 0
+  );
+  const clean = filtered.map((m, idx) => ({
+    role: m.role,
+    content: (idx < filtered.length - 2 ? compactHistoricalContent(m.content) : m.content).slice(0, 8000),
+  }));
 
   if (clean.length === 0) return [];
 

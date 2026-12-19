@@ -73,7 +73,9 @@ export function ChatPanel({
 
   const listRef = useRef(null);
   const isNearBottomRef = useRef(true);
+  const [showJumpToBottom, setShowJumpToBottom] = useState(false);
   const importInputRef = useRef(null);
+  const inputRef = useRef(null);
 
   const activeModelObj = getModelById(model);
   const supportsTemp = activeModelObj?.capabilities?.temperature !== false;
@@ -81,20 +83,24 @@ export function ChatPanel({
   const handleScroll = () => {
     const el = listRef.current;
     if (!el) return;
-    isNearBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 90;
+    isNearBottomRef.current = nearBottom;
+    setShowJumpToBottom(!nearBottom);
   };
 
   useEffect(() => {
     const el = listRef.current;
     if (el && isNearBottomRef.current) {
       el.scrollTop = el.scrollHeight;
+      setShowJumpToBottom(false);
     }
   }, [messages, loading]);
 
   const handleSubmit = (e) => {
     e?.preventDefault?.();
-    if (!input.trim()) return;
+    if (!input.trim() || loading) return;
     sendMessage();
+    setTimeout(() => inputRef.current?.focus(), 0);
   };
 
   const handleKeyDown = (e) => {
@@ -644,8 +650,25 @@ export function ChatPanel({
           </div>
         </div>
 
-        <div className="flex items-end gap-2">
+        <div className="flex items-end gap-2 relative">
+          {showJumpToBottom && (
+            <button
+              type="button"
+              onClick={() => {
+                const el = listRef.current;
+                if (el) {
+                  el.scrollTop = el.scrollHeight;
+                  isNearBottomRef.current = true;
+                  setShowJumpToBottom(false);
+                }
+              }}
+              className="absolute -top-9 right-1 z-10 px-2.5 py-1 rounded-full bg-[#181822] border border-[#C7A46A]/50 text-[10px] text-[#E6C78E] shadow-md hover:bg-[#222230]"
+            >
+              Jump to Bottom ↓
+            </button>
+          )}
           <textarea
+            ref={inputRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}

@@ -15,6 +15,21 @@ import {
   mapHttpStatusToError,
 } from '../core/errorMapper.js';
 
+async function fetchWithBackoff(url, init, signal) {
+  let res = await fetch(url, init);
+  if ((res.status === 429 || res.status === 503) && !signal?.aborted) {
+    const retryAfterSec = Number(res.headers?.get?.('Retry-After'));
+    const waitMs = Number.isFinite(retryAfterSec) && retryAfterSec > 0
+      ? Math.min(2500, retryAfterSec * 1000)
+      : 600;
+    await new Promise((r) => setTimeout(r, waitMs));
+    if (!signal?.aborted) {
+      res = await fetch(url, init);
+    }
+  }
+  return res;
+}
+
 export function stripThinkTags(text) {
   if (!text) return '';
   return text
@@ -76,15 +91,19 @@ export const groqAdapter = {
       if (resolved.temperature != null) payload.temperature = resolved.temperature;
       if (resolved.topP != null) payload.top_p = resolved.topP;
 
-      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey.trim()}`,
+      const res = await fetchWithBackoff(
+        'https://api.groq.com/openai/v1/chat/completions',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${apiKey.trim()}`,
+          },
+          body: JSON.stringify(payload),
+          signal: signal || undefined,
         },
-        body: JSON.stringify(payload),
-        signal: signal || undefined,
-      });
+        signal
+      );
 
       if (!res.ok) {
         let errJson = {};
@@ -122,24 +141,28 @@ export const groqAdapter = {
     }
 
     // Default hosted path: same-origin validated streaming proxy
-    const res = await fetch('/api/chat/stream', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        conversationId,
-        turnId,
-        model,
-        mode,
-        responseStyle: resolved.responseStyle,
-        messages: budgetedMessages,
-        context: {
-          includeSimulation: Boolean(simulationSnapshot),
-          snapshotText: simulationSnapshot || '',
-        },
-        generation: resolved,
-      }),
-      signal: signal || undefined,
-    });
+    const res = await fetchWithBackoff(
+      '/api/chat/stream',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          conversationId,
+          turnId,
+          model,
+          mode,
+          responseStyle: resolved.responseStyle,
+          messages: budgetedMessages,
+          context: {
+            includeSimulation: Boolean(simulationSnapshot),
+            snapshotText: simulationSnapshot || '',
+          },
+          generation: resolved,
+        }),
+        signal: signal || undefined,
+      },
+      signal
+    );
 
     if (!res.ok) {
       let errJson = {};
