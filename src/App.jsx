@@ -82,6 +82,8 @@ function makeInitialSimState(presetKey = 'solarSystem') {
     showAtmosphere: true,
     showLagrange: false,
     adaptiveOn: false,
+    adaptiveMethod: 'dopri45',
+    workerOn: false,
     dtMin: 0.0005,
     dtMax: 0.02,
     tolerance: 1e-6,
@@ -153,6 +155,8 @@ export default function App() {
     showLagrange: false,
     audioMuted: audio.isMuted,
     adaptiveOn: false,
+    adaptiveMethod: 'dopri45',
+    workerOn: false,
     dtMin: 0.0005,
     dtMax: 0.02,
     tolerance: 1e-6,
@@ -843,6 +847,8 @@ export default function App() {
         integrator={ui.integrator}
         G={simRef.current.G}
         adaptiveOn={ui.adaptiveOn}
+        adaptiveMethod={ui.adaptiveMethod}
+        workerOn={ui.workerOn}
         dtMin={ui.dtMin}
         dtMax={ui.dtMax}
         tolerance={ui.tolerance}
@@ -944,6 +950,7 @@ export default function App() {
           tab={ui.analysisTab}
           onTab={(tab) => setUi((p) => ({ ...p, analysisTab: tab }))}
           history={historyRef.current}
+          simState={simRef.current}
           onExportCSV={handleExportCSV}
           onExportJSON={handleExportJSON}
           onImportJSON={handleImportJSON}

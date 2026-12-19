@@ -1,6 +1,6 @@
 import { SOFTENING_SQ } from './vectorMath.js';
 import { minPairDistance } from './conservation.js';
-import { integrateStep, stepDoubling, computeNextAdaptiveDt } from './integrators.js';
+import { integrateStep, stepDoubling, stepDOPRI45, computeNextAdaptiveDt } from './integrators.js';
 import { renormalizeTwinState } from './chaos.js';
 import { vLen } from './vectorMath.js';
 
@@ -53,10 +53,11 @@ export function advanceSimulationFrame(
         atolVelocity: sim.atolVelocity ?? sim.tolerance,
         rtol: sim.tolerance,
       };
-      const primaryStep = stepDoubling(sim.state, sim.masses, sim.G, hAttempt, tolOpts);
+      const adaptiveFn = sim.adaptiveMethod === 'dopri45' ? stepDOPRI45 : stepDoubling;
+      const primaryStep = adaptiveFn(sim.state, sim.masses, sim.G, hAttempt, tolOpts);
       const twinStep =
         sim.chaosOn && sysB
-          ? stepDoubling(sysB.state, sim.masses, sim.G, hAttempt, tolOpts)
+          ? adaptiveFn(sysB.state, sim.masses, sim.G, hAttempt, tolOpts)
           : null;
       const err = twinStep ? Math.max(primaryStep.err, twinStep.err) : primaryStep.err;
 

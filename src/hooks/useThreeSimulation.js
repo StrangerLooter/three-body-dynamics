@@ -693,6 +693,60 @@ export function useThreeSimulation({
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
 
+    let physicsWorker = null;
+    let workerBusy = false;
+    let workerEpoch = 0;
+    let workerSyncedSimTime = -1;
+
+    const ensureWorker = (s) => {
+      if (physicsWorker || typeof Worker === 'undefined') return physicsWorker;
+      try {
+        physicsWorker = new Worker(new URL('../workers/physicsWorker.js', import.meta.url), { type: 'module' });
+        workerEpoch++;
+        workerSyncedSimTime = s.simTime;
+        physicsWorker.postMessage({
+          type: 'init',
+          payload: { epoch: workerEpoch, sim: s, sysB: sysBRef.current },
+        });
+        physicsWorker.onmessage = (ev) => {
+          const msg = ev.data || {};
+          if (msg.type === 'stepResult' && msg.epoch === workerEpoch) {
+            workerBusy = false;
+            const cur = simRef.current;
+            if (!cur || !cur.workerOn) return;
+            cur.state = msg.sim.state;
+            cur.simTime = msg.sim.simTime;
+            cur.dt = msg.sim.dt;
+            cur.simAccum = msg.sim.simAccum;
+            cur.numericalWarning = msg.sim.numericalWarning;
+            cur.running = msg.sim.running;
+            if (msg.sysB && sysBRef.current) {
+              sysBRef.current.state = msg.sysB.state;
+            }
+            workerSyncedSimTime = cur.simTime;
+            pushTrailSample();
+            if (historyRef.current && Array.isArray(msg.crossings)) {
+              for (const hit of msg.crossings) {
+                historyRef.current.poincareX.push(hit.x);
+                historyRef.current.poincareVx.push(hit.vx);
+              }
+            }
+          }
+        };
+      } catch (_err) {
+        physicsWorker = null;
+      }
+      return physicsWorker;
+    };
+
+    const terminateWorker = () => {
+      if (physicsWorker) {
+        physicsWorker.terminate();
+        physicsWorker = null;
+        workerBusy = false;
+      }
+    };
+
     const loop = (now) => {
       if (document.hidden) {
         raf = 0;
@@ -717,23 +771,66 @@ export function useThreeSimulation({
         frameAccum = 0;
       }
 
+      if (!s.workerOn && physicsWorker) {
+        terminateWorker();
+      }
+
       if (s.running) {
-        let prevSubState = s.state;
-        const { maxSubstepSpeed, adaptiveFailure } = advanceSimulationFrame(s, {
-          frameDt,
-          sysB: sysBRef.current,
-          onSubstep: () => {
-            pushTrailSample();
-            if (historyRef.current && prevSubState) {
-              const hit = detectPoincareCrossing(prevSubState, s.state, s.selected, s.dt);
-              if (hit) {
-                historyRef.current.poincareX.push(hit.x);
-                historyRef.current.poincareVx.push(hit.vx);
+        let maxSubstepSpeed = 0;
+        let adaptiveFailure = false;
+
+        if (s.workerOn && ensureWorker(s)) {
+          if (s.simTime === 0 && workerSyncedSimTime > 0) {
+            workerEpoch++;
+            workerSyncedSimTime = 0;
+            workerBusy = false;
+            physicsWorker.postMessage({
+              type: 'setState',
+              payload: { epoch: workerEpoch, sim: s, sysB: sysBRef.current },
+            });
+          } else if (!workerBusy) {
+            workerBusy = true;
+            physicsWorker.postMessage({
+              type: 'step',
+              payload: {
+                epoch: workerEpoch,
+                frameDt,
+                poincareBodyIndex: s.selected,
+                overrides: {
+                  running: s.running,
+                  speed: s.speed,
+                  integrator: s.integrator,
+                  adaptiveOn: s.adaptiveOn,
+                  adaptiveMethod: s.adaptiveMethod,
+                  dtMin: s.dtMin,
+                  dtMax: s.dtMax,
+                  tolerance: s.tolerance,
+                  masses: s.masses,
+                  G: s.G,
+                },
+              },
+            });
+          }
+        } else {
+          let prevSubState = s.state;
+          const stepRes = advanceSimulationFrame(s, {
+            frameDt,
+            sysB: sysBRef.current,
+            onSubstep: () => {
+              pushTrailSample();
+              if (historyRef.current && prevSubState) {
+                const hit = detectPoincareCrossing(prevSubState, s.state, s.selected, s.dt);
+                if (hit) {
+                  historyRef.current.poincareX.push(hit.x);
+                  historyRef.current.poincareVx.push(hit.vx);
+                }
               }
-            }
-            prevSubState = s.state;
-          },
-        });
+              prevSubState = s.state;
+            },
+          });
+          maxSubstepSpeed = stepRes.maxSubstepSpeed;
+          adaptiveFailure = stepRes.adaptiveFailure;
+        }
 
         // Close-Approach Notification & Visual Effect (point-mass pass-through; no physical collision model)
         const distInfo = computePairDistances(s.state);
@@ -1190,6 +1287,7 @@ export function useThreeSimulation({
 
     return () => {
       cancelAnimationFrame(raf);
+      terminateWorker();
       document.removeEventListener('visibilitychange', onVisibilityChange);
       resizeObserver.disconnect();
       dom.removeEventListener('pointerdown', onPointerDown);

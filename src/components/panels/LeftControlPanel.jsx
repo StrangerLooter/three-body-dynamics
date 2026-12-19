@@ -13,6 +13,8 @@ export function LeftControlPanel({
   integrator,
   G,
   adaptiveOn,
+  adaptiveMethod,
+  workerOn,
   dtMin,
   dtMax,
   tolerance,
@@ -253,10 +255,21 @@ export function LeftControlPanel({
           <Row label="G CONSTANT">
             <span className="text-cyan-200">{Number(G).toFixed(2)}</span>
           </Row>
-          <ToggleRow label="ADAPTIVE DT (RK4)" value={adaptiveOn} onChange={onToggleAdaptive} />
+          <ToggleRow label="WEB WORKER OFFLOAD" value={!!workerOn} onChange={() => onToggleVisualFlag('workerOn')} />
+          <ToggleRow label="ADAPTIVE DT" value={adaptiveOn} onChange={onToggleAdaptive} />
           {adaptiveOn && (
             <div className="pl-1.5 space-y-1 border-l border-cyan-400/30 ml-1 mt-1">
-              <div className="text-[9px] text-cyan-300/70">Uses RK4 step-doubling (pos + vel norm)</div>
+              <Row label="METHOD">
+                <select
+                  aria-label="Adaptive integration method"
+                  className="bg-black/80 border border-white/15 text-cyan-200 px-1 py-0.5 text-[10px] font-mono w-24 focus:border-cyan-400 focus:outline-none"
+                  value={adaptiveMethod || 'dopri45'}
+                  onChange={(e) => onSetAdaptiveParam('adaptiveMethod', e.target.value)}
+                >
+                  <option value="dopri45">DOPRI45 (5(4))</option>
+                  <option value="stepDoubling">RK4 DOUBLING</option>
+                </select>
+              </Row>
               <Row label="MIN DT">
                 <MiniInput
                   value={dtMin}

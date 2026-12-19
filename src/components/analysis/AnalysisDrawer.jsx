@@ -1,6 +1,16 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { BODY_HEX, BODY_NAMES } from '../../constants/bodies.js';
 import { MultiLineChart } from './MultiLineChart.jsx';
+import {
+  SOFTENING_SQ,
+  toJacobiCoordinates,
+  computeTangentLyapunov,
+  verifyCentralConfiguration,
+  runBatchSweep,
+  batchSweepToCSV,
+  vLen,
+} from '../../physics/index.js';
+import { downloadTextFile } from '../../services/exportService.js';
 
 export const ANALYSIS_TABS = [
   { key: 'energy', label: 'ENERGY' },
@@ -11,6 +21,7 @@ export const ANALYSIS_TABS = [
   { key: 'distances', label: 'DISTANCES' },
   { key: 'error', label: 'NUMERICAL ERROR' },
   { key: 'chaos', label: 'CHAOS LAB' },
+  { key: 'research', label: 'RESEARCH & BATCH' },
 ];
 
 export function AnalysisDrawer({
@@ -18,12 +29,17 @@ export function AnalysisDrawer({
   tab,
   onTab,
   history,
+  simState,
   onExportCSV,
   onExportJSON,
   onImportJSON,
   onClose,
 }) {
   const fileInputRef = React.useRef(null);
+  const [mleResult, setMleResult] = useState(null);
+  const [sweepResult, setSweepResult] = useState(null);
+  const [sweepSeed, setSweepSeed] = useState(1337);
+  const [sweepRuns, setSweepRuns] = useState(8);
   const H = history || {};
   let series = [];
   let note = '';
@@ -158,9 +174,121 @@ export function AnalysisDrawer({
         </div>
       </div>
 
-      {/* Chart Canvas Viewport */}
-      <div className="px-3 py-1 flex-1 min-h-0">
-        {n < 2 ? (
+      {/* Chart Canvas Viewport or Research Panel */}
+      <div className="px-3 py-1 flex-1 min-h-0 overflow-y-auto custom-scrollbar">
+        {tab === 'research' ? (
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 py-1 text-[11px]">
+            {/* Jacobi Coordinates & Central Configuration */}
+            <div className="bg-black/40 border border-white/10 p-2 space-y-1">
+              <div className="text-[10px] text-cyan-300 font-semibold tracking-wider">JACOBI &amp; CENTRAL CONFIG</div>
+              {simState?.state?.pos?.length === 3 ? (() => {
+                const jac = toJacobiCoordinates(simState.state, simState.masses);
+                const cc = verifyCentralConfiguration(simState.state.pos, simState.masses, simState.G, simState.softeningSq ?? SOFTENING_SQ);
+                return (
+                  <div className="space-y-0.5 text-slate-300 tabular-nums">
+                    <div>|ρ₁| = {vLen(jac.rho1).toFixed(4)} | |ρ₂| = {vLen(jac.rho2).toFixed(4)}</div>
+                    <div>|v_ρ₁| = {vLen(jac.v1).toFixed(4)} | |v_ρ₂| = {vLen(jac.v2).toFixed(4)}</div>
+                    <div>Central Config: <span className={cc.isCentral ? 'text-emerald-300' : 'text-slate-400'}>{cc.isCentral ? 'YES' : 'NO'}</span> (res={cc.residual.toExponential(2)})</div>
+                  </div>
+                );
+              })() : <div className="text-slate-500">Requires 3-body state.</div>}
+            </div>
+
+            {/* Variational Tangent-Linear MLE */}
+            <div className="bg-black/40 border border-white/10 p-2 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] text-violet-300 font-semibold tracking-wider">VARIATIONAL MLE</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!simState?.state) return;
+                    const res = computeTangentLyapunov(simState.state, simState.masses, {
+                      G: simState.G,
+                      dt: 0.01,
+                      steps: 200,
+                      softeningSq: simState.softeningSq ?? SOFTENING_SQ,
+                    });
+                    setMleResult(res);
+                  }}
+                  className="px-2 py-0.5 border border-violet-400/50 text-violet-200 hover:bg-violet-400/15 text-[10px]"
+                >
+                  Compute (T=2.0)
+                </button>
+              </div>
+              {mleResult ? (
+                <div className="space-y-0.5 text-slate-300 tabular-nums">
+                  <div>Tangent λ_FT = <span className="text-amber-300">{mleResult.mle.toFixed(5)}</span></div>
+                  <div>Final ||δz|| = {mleResult.finalNorm.toExponential(3)}</div>
+                </div>
+              ) : (
+                <div className="text-slate-500 text-[10px]">Integrates 18D+18D variational tangent map.</div>
+              )}
+            </div>
+
+            {/* Seeded Monte Carlo Batch Sweep */}
+            <div className="bg-black/40 border border-white/10 p-2 space-y-1.5">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[10px] text-amber-300 font-semibold tracking-wider">MONTE CARLO SWEEP</span>
+                <div className="flex items-center gap-1">
+                  <input
+                    aria-label="Sweep seed"
+                    type="number"
+                    value={sweepSeed}
+                    onChange={(e) => setSweepSeed(parseInt(e.target.value, 10) || 1)}
+                    className="w-14 bg-black border border-white/20 px-1 py-0.5 text-[10px] text-slate-200"
+                    title="PRNG Seed"
+                  />
+                  <input
+                    aria-label="Sweep runs"
+                    type="number"
+                    min="2"
+                    max="32"
+                    value={sweepRuns}
+                    onChange={(e) => setSweepRuns(parseInt(e.target.value, 10) || 8)}
+                    className="w-10 bg-black border border-white/20 px-1 py-0.5 text-[10px] text-slate-200"
+                    title="Runs (2-32)"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!simState?.state) return;
+                      const sw = runBatchSweep({
+                        baseState: simState.state,
+                        masses: simState.masses,
+                        G: simState.G,
+                        softeningSq: simState.softeningSq ?? SOFTENING_SQ,
+                        integrator: simState.integrator,
+                        runs: sweepRuns,
+                        seed: sweepSeed,
+                      });
+                      setSweepResult(sw);
+                    }}
+                    className="px-2 py-0.5 border border-amber-400/50 text-amber-200 hover:bg-amber-400/15 text-[10px]"
+                  >
+                    Run
+                  </button>
+                  {sweepResult && (
+                    <button
+                      type="button"
+                      onClick={() => downloadTextFile(batchSweepToCSV(sweepResult), `batch-sweep-${sweepResult.seed}.csv`, 'text/csv')}
+                      className="px-1.5 py-0.5 border border-cyan-400/40 text-cyan-200 text-[10px]"
+                    >
+                      CSV
+                    </button>
+                  )}
+                </div>
+              </div>
+              {sweepResult ? (
+                <div className="space-y-0.5 text-slate-300 tabular-nums text-[10px]">
+                  <div>Runs: {sweepResult.runs.length} ({sweepResult.integrator.toUpperCase()}) | Max |ΔE/E₀| = {sweepResult.summary.maxDrift.toExponential(2)}</div>
+                  <div>Mean divergence: {sweepResult.summary.meanDivergence.toExponential(3)}</div>
+                </div>
+              ) : (
+                <div className="text-slate-500 text-[10px]">Seeded perturbation ensemble (δ = 1e-4, T = 2.0).</div>
+              )}
+            </div>
+          </div>
+        ) : n < 2 ? (
           <div className="h-full flex items-center justify-center text-slate-500 text-xs">
             {tab === 'chaos'
               ? 'Enable Chaos Lab and run the simulation to track phase-space divergence.'

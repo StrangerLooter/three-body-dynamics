@@ -3,15 +3,17 @@ import { detectPoincareCrossing } from '../physics/poincare.js';
 
 let workerSim = null;
 let workerSysB = null;
+let currentEpoch = 0;
 
 self.onmessage = (e) => {
   const { type, payload } = e.data || {};
   if (type === 'init' || type === 'setState') {
+    currentEpoch = payload.epoch ?? currentEpoch + 1;
     workerSim = payload.sim;
     workerSysB = payload.sysB || null;
-    self.postMessage({ type: 'ready' });
+    self.postMessage({ type: 'ready', epoch: currentEpoch });
   } else if (type === 'step') {
-    if (!workerSim) return;
+    if (!workerSim || (payload.epoch != null && payload.epoch !== currentEpoch)) return;
     if (payload.overrides) {
       Object.assign(workerSim, payload.overrides);
     }
@@ -30,6 +32,7 @@ self.onmessage = (e) => {
     });
     self.postMessage({
       type: 'stepResult',
+      epoch: currentEpoch,
       sim: workerSim,
       sysB: workerSysB,
       res,
