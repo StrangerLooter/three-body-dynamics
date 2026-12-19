@@ -13,6 +13,7 @@ export function TopStatusBar({
   audioMuted,
   isFullscreen,
   chatOpen,
+  workspaceOpen = false,
   qualityTier = 'auto',
   effectiveQuality = 'balanced',
   tvMode = false,
@@ -22,6 +23,7 @@ export function TopStatusBar({
   onToggleFullscreen,
   onToggleHelp,
   onToggleChat,
+  onToggleWorkspace,
   onOpenApiKeyModal,
   onSetQualityTier,
   onToggleTvMode,
@@ -86,6 +88,21 @@ export function TopStatusBar({
         )}
 
         <div className="flex items-center gap-2.5 pl-3 border-l border-white/15">
+          {onToggleWorkspace && (
+            <button
+              type="button"
+              onClick={onToggleWorkspace}
+              aria-label="Toggle Scientific Workspace Dashboard"
+              aria-pressed={workspaceOpen}
+              className={`px-2 py-0.5 border text-[10px] tracking-wider transition-colors ${
+                workspaceOpen
+                  ? 'border-cyan-400/70 text-cyan-200 bg-cyan-400/20'
+                  : 'border-white/15 text-slate-300 hover:border-cyan-400/50 hover:text-cyan-200'
+              }`}
+            >
+              WORKSPACE
+            </button>
+          )}
           {onSetQualityTier && (
             <select
               aria-label="Rendering quality tier"
@@ -252,6 +269,15 @@ export function TopStatusBar({
               >
                 {demoMode ? 'Exit Demo' : 'Demo Mode'}
               </button>
+              {onToggleWorkspace && (
+                <button
+                  type="button"
+                  onClick={() => { onToggleWorkspace(); setMobileMenuOpen(false); }}
+                  className="col-span-2 px-2 py-1.5 border border-cyan-400/40 text-left text-cyan-200 hover:bg-cyan-400/15"
+                >
+                  ◫ Scientific Workspace
+                </button>
+              )}
             </div>
             {onSetQualityTier && (
               <div className="pt-1 border-t border-white/10 flex items-center justify-between gap-2">

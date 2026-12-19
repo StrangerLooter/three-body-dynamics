@@ -40,6 +40,10 @@ const AnalysisDrawer = lazy(() =>
 const ChatPanel = lazy(() =>
   import('./components/chat/ChatPanel.jsx').then((m) => ({ default: m.ChatPanel }))
 );
+const WorkspaceShell = lazy(() =>
+  import('./features/workspace/components/WorkspaceShell.jsx').then((m) => ({ default: m.WorkspaceShell }))
+);
+import { createEventRecord } from './features/dashboard/data/eventLog.js';
 import { ApiKeyModal } from './components/chat/ApiKeyModal.jsx';
 import { WelcomeScreen } from './components/overlay/WelcomeScreen.jsx';
 import { ShortcutsModal } from './components/overlay/ShortcutsModal.jsx';
@@ -143,6 +147,7 @@ export default function App() {
     qualityTier: 'auto',
     effectiveQuality: 'balanced',
     tvMode: false,
+    workspaceOpen: false,
     camMode: 'free',
     trailsOn: true,
     showVectors: false,
@@ -195,9 +200,18 @@ export default function App() {
 
   // Cinematic Red Sci-Fi HUD Warnings State
   const [warnings, setWarnings] = useState([]);
+  const [eventLog, setEventLog] = useState([]);
   const warningSlotCounter = useRef(0);
 
+  const logEvent = useCallback((severity, source, code, message) => {
+    setEventLog((prev) => {
+      const next = [...prev, createEventRecord({ severity, source, code, message, simulationTime: simRef.current?.simTime || 0 })];
+      return next.length > 100 ? next.slice(next.length - 100) : next;
+    });
+  }, []);
+
   const handleWarningAlert = useCallback((alertData) => {
+    logEvent('warning', 'physics', alertData.title || 'WARNING', alertData.description || '');
     const now = new Date();
     const timestamp = now.toTimeString().split(' ')[0];
     const id = Date.now() + Math.random();
@@ -288,6 +302,7 @@ export default function App() {
     audio.playUiBeep(480, 0.05);
     const s = simRef.current;
     s.running = !s.running;
+    logEvent('info', 'transport', s.running ? 'SIM_PLAY' : 'SIM_PAUSE', s.running ? 'Simulation started' : 'Simulation paused');
     setUi((p) => ({ ...p, running: s.running }));
   }, []);
 
@@ -807,6 +822,7 @@ export default function App() {
         audioMuted={ui.audioMuted}
         isFullscreen={ui.isFullscreen}
         chatOpen={chatOpen}
+        workspaceOpen={ui.workspaceOpen}
         qualityTier={ui.qualityTier}
         effectiveQuality={ui.effectiveQuality}
         tvMode={ui.tvMode}
@@ -815,6 +831,7 @@ export default function App() {
         onTakeScreenshot={handleTakeScreenshot}
         onToggleFullscreen={toggleFullscreen}
         onToggleHelp={() => setUi((p) => ({ ...p, helpOpen: !p.helpOpen }))}
+        onToggleWorkspace={() => setUi((p) => ({ ...p, workspaceOpen: !p.workspaceOpen }))}
         onToggleChat={() => {
           setChatOpen((v) => {
             const next = !v;
@@ -998,6 +1015,28 @@ export default function App() {
           }));
         }}
       />
+
+      {/* Optional Multi-Screen Scientific Workspace (Lazy-Loaded; default 3D screen preserved) */}
+      {ui.workspaceOpen && (
+        <Suspense fallback={null}>
+          <WorkspaceShell
+            open={ui.workspaceOpen}
+            onClose={() => setUi((p) => ({ ...p, workspaceOpen: false }))}
+            sim={simRef.current}
+            ui={ui}
+            history={historyRef.current}
+            events={eventLog}
+            onClearEvents={() => setEventLog([])}
+            onTogglePlay={togglePlay}
+            onReset={resetSim}
+            onStepOnce={stepOnce}
+            onLoadPreset={loadPreset}
+            onSetIntegrator={setIntegrator}
+            onSetSpeed={setSpeed}
+            onToggleFlag={toggleFlag}
+          />
+        </Suspense>
+      )}
 
       {/* AI Physics Chat Panel (Lazy-Loaded) */}
       {chatOpen && (
