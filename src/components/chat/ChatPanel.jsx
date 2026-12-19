@@ -3,7 +3,10 @@ import { FormattedMessage } from './ChatFormatter.jsx';
 import { ASSISTANT_MODE_LIST } from '../../features/assistant/config/assistantModes.js';
 import { AVAILABLE_MODELS, getModelById } from '../../features/assistant/config/modelRegistry.js';
 import { RESPONSE_STYLES } from '../../features/assistant/config/generationProfiles.js';
-import { speakText } from '../../services/speechService.js';
+import { useSpeechOutput } from '../../features/assistant/hooks/useSpeechOutput.js';
+import { useVoiceInput } from '../../features/assistant/hooks/useVoiceInput.js';
+import { VoiceSettings } from '../../features/assistant/components/VoiceSettings.jsx';
+import { VoiceInputButton } from '../../features/assistant/components/VoiceInputButton.jsx';
 
 const STARTER_PROMPTS = [
   { label: 'Explain Current Orbit', text: 'Explain what is currently happening in this simulation — orbital configuration, invariants, and stability.' },
@@ -76,6 +79,39 @@ export function ChatPanel({
   const [showJumpToBottom, setShowJumpToBottom] = useState(false);
   const importInputRef = useRef(null);
   const inputRef = useRef(null);
+  const lastAutoReadIdRef = useRef(null);
+
+  const speech = useSpeechOutput();
+  const voiceInput = useVoiceInput({
+    onTranscript: (text) => {
+      setInput((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text));
+      setTimeout(() => inputRef.current?.focus(), 0);
+    },
+  });
+
+  // Stop speech and mic cleanly when ChatPanel unmounts
+  useEffect(() => {
+    return () => {
+      speech.stop();
+      voiceInput.cancel();
+    };
+  }, []);
+
+  // Optional auto-read (OFF by default) when an assistant message finishes streaming
+  useEffect(() => {
+    if (!speech.settings.autoRead || loading || messages.length === 0) return;
+    const last = messages[messages.length - 1];
+    if (
+      last &&
+      last.role === 'assistant' &&
+      last.status !== 'streaming' &&
+      last.content &&
+      last.id !== lastAutoReadIdRef.current
+    ) {
+      lastAutoReadIdRef.current = last.id;
+      speech.speak(last.content, { messageId: last.id });
+    }
+  }, [messages, loading, speech.settings.autoRead]);
 
   const activeModelObj = getModelById(model);
   const supportsTemp = activeModelObj?.capabilities?.temperature !== false;
@@ -322,6 +358,17 @@ export function ChatPanel({
               className="w-32 accent-[#C7A46A]"
             />
           </div>
+
+          <VoiceSettings
+            settings={speech.settings}
+            capabilities={speech.capabilities}
+            ttsState={speech.ttsState}
+            onUpdate={speech.updateSettings}
+            onPreview={speech.previewVoice}
+            onStop={speech.stop}
+            onReset={speech.resetSettings}
+            onClearCache={speech.clearCachedModels}
+          />
 
           <div className="pt-1.5 border-t border-[#24242E] flex items-center justify-between text-[10px]">
             <span className="text-[#8E8E99]">
@@ -578,9 +625,32 @@ export function ChatPanel({
                       <button type="button" onClick={() => regenerateMessage(m.id)} className="hover:text-white">
                         Regenerate
                       </button>
-                      <button type="button" onClick={() => speakText(m.content)} className="hover:text-white">
-                        Read aloud
-                      </button>
+                      {speech.speakingMessageId === m.id && speech.ttsState !== 'idle' ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => (speech.ttsState === 'paused' ? speech.resume() : speech.pause())}
+                            className="text-cyan-300 hover:text-cyan-200"
+                          >
+                            {speech.ttsState === 'paused' ? 'Resume' : 'Pause'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => speech.stop()}
+                            className="text-amber-300 hover:text-amber-200"
+                          >
+                            Stop
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => speech.speak(m.content, { messageId: m.id })}
+                          className="hover:text-white"
+                        >
+                          Read aloud
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -643,6 +713,34 @@ export function ChatPanel({
           </div>
         </div>
 
+        {/* Voice typing live status / partial transcript / error */}
+        {(voiceInput.isListening || voiceInput.partialText || voiceInput.errorMsg) && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-center justify-between gap-2 px-2 py-1 rounded border border-white/10 bg-[#14141D] text-[10px]"
+          >
+            {voiceInput.errorMsg ? (
+              <span className="text-amber-300 truncate">{voiceInput.errorMsg}</span>
+            ) : (
+              <span className="text-cyan-200 truncate">
+                {voiceInput.partialText
+                  ? `🎤 "${voiceInput.partialText}"`
+                  : '🎤 Listening… speak clearly (browser-native fallback may use cloud)'}
+              </span>
+            )}
+            {voiceInput.errorMsg && (
+              <button
+                type="button"
+                onClick={voiceInput.clearError}
+                className="text-slate-400 hover:text-white shrink-0"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+        )}
+
         <div className="flex items-end gap-2 relative">
           {showJumpToBottom && (
             <button
@@ -668,6 +766,12 @@ export function ChatPanel({
             rows={2}
             placeholder="Ask physics or command ('load figure-8', 'pause', 'integrator yoshida4')..."
             className="flex-1 bg-[#17171E] border border-[#2C2C38] focus:border-[#C7A46A] rounded-md px-3 py-2 text-xs text-white placeholder:text-[#7E7E8B] resize-none focus:outline-none custom-scrollbar"
+          />
+          <VoiceInputButton
+            isListening={voiceInput.isListening}
+            isSupported={voiceInput.isSupported}
+            onToggle={voiceInput.toggle}
+            onCancel={voiceInput.cancel}
           />
           {loading ? (
             <button
