@@ -82,10 +82,12 @@ export function AnalysisDrawer({
 
   return (
     <div
-      className={`absolute left-0 right-0 bottom-14 z-[25] h-64 bg-[#060d1a]/95 backdrop-blur-md border-t-2 border-cyan-400/25 transition-transform duration-300 font-mono shadow-[0_-10px_30px_rgba(0,0,0,0.7)] ${
-        open ? 'translate-y-0' : 'translate-y-[115%]'
+      className={`fixed md:absolute left-[var(--safe-left)] right-[var(--safe-right)] bottom-[calc(var(--transport-h)+var(--safe-bottom)+var(--overscan))] z-[25] h-[min(62vh,22rem)] md:h-64 bg-[#060d1a]/95 backdrop-blur-md border-t-2 border-cyan-400/25 transition-transform duration-300 font-mono shadow-[0_-10px_30px_rgba(0,0,0,0.7)] ${
+        open ? 'translate-y-0 pointer-events-auto' : 'translate-y-[115%] pointer-events-none'
       }`}
+      aria-hidden={!open}
     >
+      <div className="max-w-[1800px] mx-auto w-full h-full flex flex-col">
       {/* Top bar with tabs and exports */}
       <div className="flex items-center gap-1.5 px-3 pt-2 pb-1.5 overflow-x-auto text-[10px] border-b border-white/10">
         {ANALYSIS_TABS.map((t) => (
@@ -157,7 +159,7 @@ export function AnalysisDrawer({
       </div>
 
       {/* Chart Canvas Viewport */}
-      <div className="px-3 py-1 h-36">
+      <div className="px-3 py-1 flex-1 min-h-0">
         {n < 2 ? (
           <div className="h-full flex items-center justify-center text-slate-500 text-xs">
             {tab === 'chaos'
@@ -187,6 +189,7 @@ export function AnalysisDrawer({
           ))}
         </div>
         <span className="text-slate-500 text-[10px] italic hidden lg:inline">{note}</span>
+      </div>
       </div>
     </div>
   );

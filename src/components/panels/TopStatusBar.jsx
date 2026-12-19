@@ -13,6 +13,9 @@ export function TopStatusBar({
   audioMuted,
   isFullscreen,
   chatOpen,
+  qualityTier = 'auto',
+  effectiveQuality = 'balanced',
+  tvMode = false,
   onToggleDemoMode,
   onToggleAudio,
   onTakeScreenshot,
@@ -20,16 +23,21 @@ export function TopStatusBar({
   onToggleHelp,
   onToggleChat,
   onOpenApiKeyModal,
+  onSetQualityTier,
+  onToggleTvMode,
 }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const currentCamLabel =
     CAMERA_MODES.find((m) => m.key === camMode)?.label || camMode.toUpperCase();
 
   return (
-    <div className="absolute top-0 left-0 right-0 flex items-center justify-between px-4 py-2.5 bg-black/40 backdrop-blur-md border-b border-white/10 text-xs text-slate-300 z-20 font-mono select-none">
+    <div className="absolute top-0 left-0 right-0 flex items-center justify-between pt-[calc(0.5rem+var(--safe-top))] pb-2 pl-[calc(0.75rem+var(--safe-left)+var(--overscan))] pr-[calc(0.75rem+var(--safe-right)+var(--overscan))] bg-black/50 backdrop-blur-md border-b border-white/10 text-xs text-slate-300 z-30 font-mono select-none">
       {/* Title & Status Indicator */}
-      <div className="flex items-center gap-4">
-        <span className="tracking-[0.25em] text-slate-100 font-semibold">THREE-BODY DYNAMICS</span>
+      <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+        <span className="tracking-[0.12em] sm:tracking-[0.25em] text-slate-100 font-semibold truncate">
+          <span className="sm:hidden">THREE-BODY</span>
+          <span className="hidden sm:inline">THREE-BODY DYNAMICS</span>
+        </span>
         <span className="flex items-center gap-1.5 text-[11px]">
           <span
             className={`w-2 h-2 rounded-full ${
@@ -77,7 +85,37 @@ export function TopStatusBar({
           </button>
         )}
 
-        <div className="flex items-center gap-3 pl-3 border-l border-white/15">
+        <div className="flex items-center gap-2.5 pl-3 border-l border-white/15">
+          {onSetQualityTier && (
+            <select
+              aria-label="Rendering quality tier"
+              title={`Quality: ${qualityTier.toUpperCase()} (Active: ${effectiveQuality.toUpperCase()})`}
+              value={qualityTier}
+              onChange={(e) => onSetQualityTier(e.target.value)}
+              className="bg-black/70 border border-white/15 text-cyan-200 px-1.5 py-0.5 text-[10px] font-mono focus:border-cyan-400 focus:outline-none"
+            >
+              <option value="auto">AUTO ({effectiveQuality.slice(0, 3).toUpperCase()})</option>
+              <option value="low">LOW</option>
+              <option value="balanced">BALANCED</option>
+              <option value="high">HIGH</option>
+            </select>
+          )}
+          {onToggleTvMode && (
+            <button
+              type="button"
+              onClick={onToggleTvMode}
+              title="Toggle 10-foot / TV display scaling"
+              aria-label="Toggle TV Mode"
+              aria-pressed={tvMode}
+              className={`px-1.5 py-0.5 border text-[10px] transition-colors ${
+                tvMode
+                  ? 'border-cyan-400/60 text-cyan-200 bg-cyan-400/15'
+                  : 'border-white/15 text-slate-400 hover:text-cyan-300'
+              }`}
+            >
+              TV
+            </button>
+          )}
           <button
             onClick={onToggleAudio}
             title={audioMuted ? 'Unmute Gravitational Audio (M)' : 'Mute Gravitational Audio (M)'}
@@ -215,6 +253,22 @@ export function TopStatusBar({
                 {demoMode ? 'Exit Demo' : 'Demo Mode'}
               </button>
             </div>
+            {onSetQualityTier && (
+              <div className="pt-1 border-t border-white/10 flex items-center justify-between gap-2">
+                <span className="text-[10px] text-slate-400">QUALITY ({effectiveQuality.toUpperCase()})</span>
+                <select
+                  aria-label="Mobile rendering quality tier"
+                  value={qualityTier}
+                  onChange={(e) => onSetQualityTier(e.target.value)}
+                  className="bg-black/80 border border-white/20 text-cyan-200 px-1.5 py-1 text-[10px]"
+                >
+                  <option value="auto">AUTO</option>
+                  <option value="low">LOW</option>
+                  <option value="balanced">BALANCED</option>
+                  <option value="high">HIGH</option>
+                </select>
+              </div>
+            )}
           </div>
         )}
       </div>

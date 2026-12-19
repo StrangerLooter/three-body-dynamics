@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect, useCallback } from 'react';
+import React, { useRef, useState, useEffect, useCallback, Suspense, lazy } from 'react';
 import * as THREE from 'three';
 import {
   PRESETS,
@@ -42,8 +42,12 @@ import { TopStatusBar } from './components/panels/TopStatusBar.jsx';
 import { TransportBar } from './components/panels/TransportBar.jsx';
 import { LeftControlPanel } from './components/panels/LeftControlPanel.jsx';
 import { RightTelemetryPanel } from './components/panels/RightTelemetryPanel.jsx';
-import { AnalysisDrawer } from './components/analysis/AnalysisDrawer.jsx';
-import { ChatPanel } from './components/chat/ChatPanel.jsx';
+const AnalysisDrawer = lazy(() =>
+  import('./components/analysis/AnalysisDrawer.jsx').then((m) => ({ default: m.AnalysisDrawer }))
+);
+const ChatPanel = lazy(() =>
+  import('./components/chat/ChatPanel.jsx').then((m) => ({ default: m.ChatPanel }))
+);
 import { ApiKeyModal } from './components/chat/ApiKeyModal.jsx';
 import { WelcomeScreen } from './components/overlay/WelcomeScreen.jsx';
 import { ShortcutsModal } from './components/overlay/ShortcutsModal.jsx';
@@ -140,8 +144,11 @@ export default function App() {
     masses: [5.0, 0.03, 0.015],
     presetKey: 'solarSystem',
     warning: null,
-    panelLeft: true,
-    panelRight: true,
+    panelLeft: typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
+    panelRight: typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
+    qualityTier: 'auto',
+    effectiveQuality: 'balanced',
+    tvMode: false,
     camMode: 'free',
     trailsOn: true,
     showVectors: false,
@@ -945,10 +952,10 @@ export default function App() {
   return (
     <div
       ref={rootRef}
-      className="w-full h-full min-h-[600px] bg-[#02040a] relative overflow-hidden select-none font-mono"
+      className={`w-full h-[var(--app-height)] bg-[#02040a] relative overflow-hidden select-none font-mono ${ui.tvMode ? 'tv-mode' : ''}`}
     >
       {/* 3D WebGL Canvas */}
-      <div ref={mountRef} className="absolute inset-0 cursor-grab active:cursor-grabbing" />
+      <div ref={mountRef} className="absolute inset-0 touch-canvas cursor-grab active:cursor-grabbing" />
 
       {/* Atmospheric Vignette */}
       <div
@@ -986,13 +993,29 @@ export default function App() {
         audioMuted={ui.audioMuted}
         isFullscreen={ui.isFullscreen}
         chatOpen={chatOpen}
+        qualityTier={ui.qualityTier}
+        effectiveQuality={ui.effectiveQuality}
+        tvMode={ui.tvMode}
         onToggleDemoMode={ui.demoMode ? exitDemoMode : enableDemoMode}
         onToggleAudio={toggleAudio}
         onTakeScreenshot={handleTakeScreenshot}
         onToggleFullscreen={toggleFullscreen}
         onToggleHelp={() => setUi((p) => ({ ...p, helpOpen: !p.helpOpen }))}
-        onToggleChat={() => setChatOpen((v) => !v)}
+        onToggleChat={() => {
+          setChatOpen((v) => {
+            const next = !v;
+            if (next && typeof window !== 'undefined' && window.innerWidth < 1024) {
+              setUi((p) => ({ ...p, panelLeft: false, panelRight: false, analysisOpen: false }));
+            }
+            return next;
+          });
+        }}
         onOpenApiKeyModal={() => setUi((p) => ({ ...p, apiKeyModalOpen: true }))}
+        onSetQualityTier={(tier) => {
+          simRef.current.qualityTier = tier;
+          setUi((p) => ({ ...p, qualityTier: tier }));
+        }}
+        onToggleTvMode={() => setUi((p) => ({ ...p, tvMode: !p.tvMode }))}
       />
 
       {/* Numerical Warning Alert */}
@@ -1056,6 +1079,7 @@ export default function App() {
         onEnableChaos={enableChaosLab}
         onDisableChaos={disableChaosLab}
         onSetMass={setMass}
+        onClose={() => setUi((p) => ({ ...p, panelLeft: false }))}
       />
 
       {/* Right Telemetry Panel */}
@@ -1083,13 +1107,14 @@ export default function App() {
         onEditValChange={(field, val) => setEditVals((p) => ({ ...p, [field]: val }))}
         onApplyEditVals={applyEditVals}
         onRevertEditVals={() => loadEditVals(ui.selected, ui.editMode)}
+        onClose={() => setUi((p) => ({ ...p, panelRight: false }))}
       />
 
-      {/* Panel Collapse / Expand Flaps */}
+      {/* Panel Collapse / Expand Flaps (tablet/desktop only) */}
       <button
         onClick={() => setUi((p) => ({ ...p, panelLeft: !p.panelLeft }))}
         aria-label={ui.panelLeft ? 'Collapse control panel' : 'Expand control panel'}
-        className="absolute top-1/2 left-0 z-30 -translate-y-1/2 bg-black/60 border border-white/10 text-slate-400 text-xs px-1 py-3.5 hover:text-cyan-300 hover:bg-black/80 transition-colors"
+        className="hidden md:block absolute top-1/2 left-0 z-30 -translate-y-1/2 bg-black/60 border border-white/10 text-slate-400 text-xs px-1 py-3.5 hover:text-cyan-300 hover:bg-black/80 transition-colors"
       >
         {ui.panelLeft ? '‹' : '›'}
       </button>
@@ -1097,22 +1122,24 @@ export default function App() {
       <button
         onClick={() => setUi((p) => ({ ...p, panelRight: !p.panelRight }))}
         aria-label={ui.panelRight ? 'Collapse telemetry panel' : 'Expand telemetry panel'}
-        className="absolute top-1/2 right-0 z-30 -translate-y-1/2 bg-black/60 border border-white/10 text-slate-400 text-xs px-1 py-3.5 hover:text-cyan-300 hover:bg-black/80 transition-colors"
+        className="hidden md:block absolute top-1/2 right-0 z-30 -translate-y-1/2 bg-black/60 border border-white/10 text-slate-400 text-xs px-1 py-3.5 hover:text-cyan-300 hover:bg-black/80 transition-colors"
       >
         {ui.panelRight ? '›' : '‹'}
       </button>
 
-      {/* Analysis Drawer */}
-      <AnalysisDrawer
-        open={ui.analysisOpen}
-        tab={ui.analysisTab}
-        onTab={(tab) => setUi((p) => ({ ...p, analysisTab: tab }))}
-        history={historyRef.current}
-        onExportCSV={handleExportCSV}
-        onExportJSON={handleExportJSON}
-        onImportJSON={handleImportJSON}
-        onClose={() => setUi((p) => ({ ...p, analysisOpen: false }))}
-      />
+      {/* Analysis Drawer (Lazy-Loaded) */}
+      <Suspense fallback={null}>
+        <AnalysisDrawer
+          open={ui.analysisOpen}
+          tab={ui.analysisTab}
+          onTab={(tab) => setUi((p) => ({ ...p, analysisTab: tab }))}
+          history={historyRef.current}
+          onExportCSV={handleExportCSV}
+          onExportJSON={handleExportJSON}
+          onImportJSON={handleImportJSON}
+          onClose={() => setUi((p) => ({ ...p, analysisOpen: false }))}
+        />
+      </Suspense>
 
       {/* Bottom Playback Transport Bar */}
       <TransportBar
@@ -1121,15 +1148,44 @@ export default function App() {
         simBacklog={ui.simBacklog || 0}
         speed={ui.speed}
         analysisOpen={ui.analysisOpen}
+        panelLeft={ui.panelLeft}
+        panelRight={ui.panelRight}
         onTogglePlay={togglePlay}
         onReset={resetSim}
         onStepOnce={stepOnce}
-        onToggleAnalysis={() => setUi((p) => ({ ...p, analysisOpen: !p.analysisOpen }))}
+        onToggleLeft={() => {
+          setChatOpen(false);
+          setUi((p) => ({
+            ...p,
+            panelLeft: !p.panelLeft,
+            panelRight: false,
+            analysisOpen: false,
+          }));
+        }}
+        onToggleRight={() => {
+          setChatOpen(false);
+          setUi((p) => ({
+            ...p,
+            panelRight: !p.panelRight,
+            panelLeft: false,
+            analysisOpen: false,
+          }));
+        }}
+        onToggleAnalysis={() => {
+          const isCompact = typeof window !== 'undefined' && window.innerWidth < 1024;
+          if (isCompact) setChatOpen(false);
+          setUi((p) => ({
+            ...p,
+            analysisOpen: !p.analysisOpen,
+            ...(isCompact ? { panelLeft: false, panelRight: false } : {}),
+          }));
+        }}
       />
 
-      {/* AI Physics Chat Panel */}
+      {/* AI Physics Chat Panel (Lazy-Loaded) */}
       {chatOpen && (
-        <ChatPanel
+        <Suspense fallback={null}>
+          <ChatPanel
           onClose={() => {
             setChatOpen(false);
             stopNarrate();
@@ -1181,6 +1237,7 @@ export default function App() {
             setUi((p) => ({ ...p, running: false }));
           }}
         />
+        </Suspense>
       )}
 
       {/* Keyboard Shortcuts Cheat Sheet Modal */}

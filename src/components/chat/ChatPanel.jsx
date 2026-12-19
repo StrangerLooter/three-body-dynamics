@@ -155,9 +155,9 @@ export function ChatPanel({
 
   return (
     <div
-      className={`fixed left-2 right-2 sm:left-auto sm:right-3 bottom-14 ${
+      className={`fixed left-2 right-2 sm:left-auto sm:right-3 bottom-[calc(var(--transport-h)+var(--safe-bottom)+0.5rem+var(--overscan))] ${
         isWide ? 'w-auto sm:w-[38rem]' : 'w-auto sm:w-[28rem]'
-      } max-w-[calc(100vw-1rem)] h-[32rem] sm:h-[40rem] max-h-[calc(100vh-6.5rem)] bg-[#0C0C0F] border border-[#27272F] rounded-lg shadow-[0_20px_60px_rgba(0,0,0,0.95)] z-40 flex flex-col font-sans select-none overflow-hidden transition-all duration-200`}
+      } max-w-[calc(100vw-1rem)] h-[min(32rem,calc(var(--app-height)-var(--topbar-h)-var(--transport-h)-1.25rem))] sm:h-[min(40rem,calc(var(--app-height)-var(--topbar-h)-var(--transport-h)-1.5rem))] bg-[#0C0C0F] border border-[#27272F] rounded-lg shadow-[0_20px_60px_rgba(0,0,0,0.95)] z-40 flex flex-col font-sans select-none overflow-hidden transition-all duration-200`}
     >
       {/* 1. Minimalist Modern Chat Header */}
       <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-[#24242A] bg-[#111116] shrink-0">

@@ -32,6 +32,7 @@ import {
 import { CelestialRenderer } from '../visuals/CelestialRenderer.js';
 import { SpaceGridRenderer } from '../visuals/SpaceGridRenderer.js';
 import { GravitationalFieldRenderer } from '../visuals/GravitationalFieldRenderer.js';
+import { QualityManager } from '../visuals/qualityManager.js';
 import { audio } from '../services/audioService.js';
 
 function buildDeepSpaceSkybox() {
@@ -56,6 +57,7 @@ function buildDeepSpaceSkybox() {
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.userData.fullCount = s.count;
     const mat = new THREE.PointsMaterial({
       color: s.color,
       size: s.size,
@@ -64,7 +66,9 @@ function buildDeepSpaceSkybox() {
       sizeAttenuation: true,
       depthWrite: false,
     });
-    root.add(new THREE.Points(geo, mat));
+    const pts = new THREE.Points(geo, mat);
+    pts.userData.isStarLayer = true;
+    root.add(pts);
   });
 
   const NEBULA_COUNT = 350;
@@ -178,9 +182,12 @@ export function useThreeSimulation({
       return;
     }
 
-    const dprCap = window.innerWidth < 768 ? 1.5 : 2;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
-    renderer.setSize(mount.clientWidth, mount.clientHeight);
+    const qualityManager = new QualityManager({
+      mode: simRef.current?.qualityTier || 'auto',
+    });
+    const initialQualityCfg = qualityManager.getConfig();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, initialQualityCfg.dprCap));
+    renderer.setSize(Math.max(1, mount.clientWidth), Math.max(1, mount.clientHeight));
     renderer.setClearColor(0x02040a, 1);
     mount.appendChild(renderer.domElement);
     rendererRef.current = renderer;
@@ -196,7 +203,22 @@ export function useThreeSimulation({
     scene.add(fillLight);
 
     // Deep Space Cosmic Skybox
-    scene.add(buildDeepSpaceSkybox());
+    const skyboxRoot = buildDeepSpaceSkybox();
+    scene.add(skyboxRoot);
+
+    const applyQualityConfig = (cfg) => {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cfg.dprCap));
+      skyboxRoot.traverse((obj) => {
+        if (obj.userData?.isStarLayer && obj.geometry?.userData?.fullCount) {
+          obj.geometry.setDrawRange(0, Math.floor(obj.geometry.userData.fullCount * cfg.starRatio));
+        }
+      });
+      if (spacetimeGridRef.current) {
+        spacetimeGridRef.current.setQuality(cfg.spaceGridQuality);
+      }
+    };
+    qualityManager.onTierChange = (_tier, cfg) => applyQualityConfig(cfg);
+    applyQualityConfig(initialQualityCfg);
 
     // Coordinate Grid
     const grid = new THREE.GridHelper(12, 24, 0x1c2b45, 0x101726);
@@ -459,22 +481,69 @@ export function useThreeSimulation({
       return -1;
     }
 
+    const activePointers = new Map();
+    let prevPinchDist = 0;
+    let prevPinchMidX = 0;
+    let prevPinchMidY = 0;
+
+    const getPinchMetrics = () => {
+      const pts = Array.from(activePointers.values());
+      const dx = pts[1].x - pts[0].x;
+      const dy = pts[1].y - pts[0].y;
+      return {
+        dist: Math.hypot(dx, dy),
+        midX: (pts[0].x + pts[1].x) * 0.5,
+        midY: (pts[0].y + pts[1].y) * 0.5,
+      };
+    };
+
     const onPointerDown = (e) => {
       audio.resume();
-      dragRef.current.dragging = true;
-      dragRef.current.panning = e.button === 2 || e.shiftKey;
-      dragRef.current.lastX = e.clientX;
-      dragRef.current.lastY = e.clientY;
-      dragRef.current.moved = 0;
+      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try {
+        dom.setPointerCapture?.(e.pointerId);
+      } catch (_err) { /* ignore unsupported */ }
+
+      if (activePointers.size === 1) {
+        dragRef.current.dragging = true;
+        dragRef.current.panning = e.button === 2 || e.shiftKey;
+        dragRef.current.lastX = e.clientX;
+        dragRef.current.lastY = e.clientY;
+        dragRef.current.moved = 0;
+      } else if (activePointers.size === 2) {
+        const m = getPinchMetrics();
+        prevPinchDist = m.dist;
+        prevPinchMidX = m.midX;
+        prevPinchMidY = m.midY;
+        dragRef.current.dragging = true;
+        dragRef.current.moved = 999; // Suppress tap selection on multi-touch
+      }
+    };
+
+    const clearPointer = (e) => {
+      activePointers.delete(e.pointerId);
+      try {
+        if (dom.hasPointerCapture?.(e.pointerId)) dom.releasePointerCapture(e.pointerId);
+      } catch (_err) { /* ignore */ }
+      if (activePointers.size === 1) {
+        const remaining = Array.from(activePointers.values())[0];
+        dragRef.current.lastX = remaining.x;
+        dragRef.current.lastY = remaining.y;
+        dragRef.current.panning = false;
+      } else if (activePointers.size === 0) {
+        dragRef.current.dragging = false;
+        prevPinchDist = 0;
+      }
     };
 
     const onPointerUp = (e) => {
+      const wasSingle = activePointers.size === 1;
       const wasDrag = dragRef.current.dragging;
       const moved = dragRef.current.moved;
       const wasPanning = dragRef.current.panning;
-      dragRef.current.dragging = false;
+      clearPointer(e);
 
-      if (wasDrag && !wasPanning && moved < 6) {
+      if (wasSingle && wasDrag && !wasPanning && moved < 6) {
         const idx = pickBodyAt(e.clientX, e.clientY);
         if (idx >= 0) {
           audio.playUiBeep(520, 0.05);
@@ -492,14 +561,48 @@ export function useThreeSimulation({
       }
     };
 
+    const onPointerCancel = (e) => {
+      clearPointer(e);
+    };
+
     const onPointerMove = (e) => {
+      if (activePointers.has(e.pointerId)) {
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
       if (!dragRef.current.dragging) return;
+      const cs = camStateRef.current;
+
+      // Two-finger pinch-to-zoom + two-finger drag-to-pan
+      if (activePointers.size >= 2) {
+        const m = getPinchMetrics();
+        if (prevPinchDist > 8 && m.dist > 8) {
+          const ratio = prevPinchDist / m.dist;
+          cs.dist = Math.max(1.2, Math.min(45, cs.dist * ratio));
+        }
+        const mdx = m.midX - prevPinchMidX;
+        const mdy = m.midY - prevPinchMidY;
+        const panScale = cs.dist * 0.0016;
+        const camDir = new THREE.Vector3();
+        camera.getWorldDirection(camDir);
+        const right = new THREE.Vector3().crossVectors(camDir, camera.up).normalize();
+        const up = new THREE.Vector3().crossVectors(right, camDir).normalize();
+        cs.target.addScaledVector(right, -mdx * panScale);
+        cs.target.addScaledVector(up, mdy * panScale);
+        if (cs.mode !== 'free') {
+          cs.mode = 'free';
+          onCamModeChange?.('free');
+        }
+        prevPinchDist = m.dist;
+        prevPinchMidX = m.midX;
+        prevPinchMidY = m.midY;
+        return;
+      }
+
       const dx = e.clientX - dragRef.current.lastX;
       const dy = e.clientY - dragRef.current.lastY;
       dragRef.current.lastX = e.clientX;
       dragRef.current.lastY = e.clientY;
       dragRef.current.moved += Math.abs(dx) + Math.abs(dy);
-      const cs = camStateRef.current;
 
       if (dragRef.current.panning) {
         const panScale = cs.dist * 0.0016;
@@ -533,19 +636,40 @@ export function useThreeSimulation({
 
     const onContextMenu = (e) => e.preventDefault();
 
+    const onContextLost = (e) => {
+      e.preventDefault();
+      if (simRef.current) {
+        simRef.current.running = false;
+        simRef.current.numericalWarning = 'WEBGL CONTEXT LOST — waiting for GPU recovery.';
+      }
+    };
+    const onContextRestored = () => {
+      if (simRef.current && simRef.current.numericalWarning?.includes('WEBGL CONTEXT LOST')) {
+        simRef.current.numericalWarning = null;
+      }
+      applyQualityConfig(qualityManager.getConfig());
+    };
+
     dom.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerCancel);
+    dom.addEventListener('lostpointercapture', onPointerCancel);
     window.addEventListener('pointermove', onPointerMove);
     dom.addEventListener('wheel', onWheel, { passive: false });
     dom.addEventListener('contextmenu', onContextMenu);
+    dom.addEventListener('webglcontextlost', onContextLost, false);
+    dom.addEventListener('webglcontextrestored', onContextRestored, false);
 
     const onResize = () => {
       if (!mount) return;
-      camera.aspect = mount.clientWidth / mount.clientHeight;
+      const w = mount.clientWidth;
+      const h = mount.clientHeight;
+      if (w <= 0 || h <= 0) return;
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(mount.clientWidth, mount.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, qualityManager.getConfig().dprCap));
+      renderer.setSize(w, h);
     };
-    window.addEventListener('resize', onResize);
     const resizeObserver = new ResizeObserver(onResize);
     resizeObserver.observe(mount);
 
@@ -559,16 +683,31 @@ export function useThreeSimulation({
     let chartAccum = 0;
 
     const onVisibilityChange = () => {
-      if (!document.hidden) {
+      if (document.hidden) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      } else {
         lastFrameT = performance.now();
+        if (!raf) raf = requestAnimationFrame(loop);
       }
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
 
     const loop = (now) => {
+      if (document.hidden) {
+        raf = 0;
+        return;
+      }
       raf = requestAnimationFrame(loop);
-      const frameDt = Math.min((now - lastFrameT) / 1000, MAX_WALL_FRAME_DT);
+      const rawDeltaMs = now - lastFrameT;
+      const frameDt = Math.min(rawDeltaMs / 1000, MAX_WALL_FRAME_DT);
       lastFrameT = now;
+
+      const s = simRef.current;
+      if (s.qualityTier && s.qualityTier !== qualityManager.mode) {
+        qualityManager.setMode(s.qualityTier);
+      }
+      qualityManager.recordFrame(rawDeltaMs);
       frameCount++;
       totalFrames++;
       frameAccum += frameDt;
@@ -577,8 +716,6 @@ export function useThreeSimulation({
         frameCount = 0;
         frameAccum = 0;
       }
-
-      const s = simRef.current;
 
       if (s.running) {
         let prevSubState = s.state;
@@ -1038,6 +1175,7 @@ export function useThreeSimulation({
           chaosMaxSep: s.chaosMaxSep,
           chaosInitialSep: s.chaosInitialSep,
           jacobi,
+          effectiveQuality: qualityManager.activeTier,
         });
       }
 
@@ -1054,12 +1192,15 @@ export function useThreeSimulation({
       cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       resizeObserver.disconnect();
-      window.removeEventListener('resize', onResize);
       dom.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerCancel);
+      dom.removeEventListener('lostpointercapture', onPointerCancel);
       window.removeEventListener('pointermove', onPointerMove);
       dom.removeEventListener('wheel', onWheel);
       dom.removeEventListener('contextmenu', onContextMenu);
+      dom.removeEventListener('webglcontextlost', onContextLost);
+      dom.removeEventListener('webglcontextrestored', onContextRestored);
       celestialRenderer.dispose();
       spaceGridRenderer.dispose();
       fieldRenderer.dispose();

@@ -50,16 +50,16 @@ export class SpaceGridRenderer {
     this.surfaceMat = new THREE.MeshBasicMaterial({
       vertexColors: true,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.05,
       side: THREE.DoubleSide,
       depthWrite: false,
     });
 
     this.wireMat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
+      vertexColors: true,
       wireframe: true,
       transparent: true,
-      opacity: 0.14,
+      opacity: 0.45,
       depthWrite: false,
     });
 

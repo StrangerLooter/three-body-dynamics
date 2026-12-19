@@ -15,7 +15,8 @@
     "test:clock": "node scripts/test-simulation-clock.js",
     "test:roadmap": "node scripts/test-roadmap-features.js",
     "test:math": "node scripts/test-advanced-math.js",
-    "test": "node scripts/test-physics-integrity.js && node scripts/test-spacegrid-potential.js && node scripts/test-independent-benchmarks.js && node scripts/test-simulation-clock.js && node scripts/test-roadmap-features.js && node scripts/test-advanced-math.js && node scripts/test-ai-service.js && node scripts/test-export-service.js"
+    "test:quality": "node scripts/test-quality-manager.js",
+    "test": "node scripts/test-physics-integrity.js && node scripts/test-spacegrid-potential.js && node scripts/test-independent-benchmarks.js && node scripts/test-simulation-clock.js && node scripts/test-roadmap-features.js && node scripts/test-advanced-math.js && node scripts/test-quality-manager.js && node scripts/test-ai-service.js && node scripts/test-export-service.js"
   },
   "dependencies": {
     "katex": "^0.19.1",
@@ -26,6 +27,7 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.1",
     "autoprefixer": "^10.7.1",
+    "playwright": "^1.66.1",
     "postcss": "^8.5.35",
     "tailwindcss": "^3.4.19",
     "vite": "^5.4.0"

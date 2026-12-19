@@ -25,16 +25,33 @@ export function RightTelemetryPanel({
   onEditValChange,
   onApplyEditVals,
   onRevertEditVals,
+  onClose,
 }) {
   const fmt = (n, d = 4) => (Number.isFinite(n) ? n.toFixed(d) : '—');
 
   return (
     <div
-      className={`absolute top-11 right-0 bottom-14 z-20 transition-transform duration-300 select-none font-mono ${
-        open ? 'translate-x-0' : 'translate-x-full'
-      }`}
+      className={`fixed md:absolute z-20 transition-transform duration-300 select-none font-mono
+        left-[var(--safe-left)] right-[var(--safe-right)] bottom-[calc(var(--transport-h)+var(--safe-bottom))] max-h-[68vh]
+        md:left-auto md:max-h-none md:top-[calc(var(--topbar-h)+var(--safe-top)+var(--overscan))] md:bottom-[calc(var(--transport-h)+var(--safe-bottom)+var(--overscan))] md:right-[calc(var(--safe-right)+var(--overscan))]
+        ${open ? 'translate-y-0 md:translate-y-0 md:translate-x-0 pointer-events-auto' : 'translate-y-[110%] md:translate-y-0 md:translate-x-full pointer-events-none'}
+      `}
+      aria-hidden={!open}
     >
-      <div className="w-60 h-full overflow-y-auto bg-[#02050c]/65 hover:bg-[#02050c]/85 backdrop-blur-md border-l border-white/10 p-2.5 space-y-3 text-xs text-slate-300 custom-scrollbar transition-colors">
+      <div className="w-full md:w-[var(--panel-w)] h-full max-h-[68vh] md:max-h-full overflow-y-auto bg-[#02050c]/90 md:bg-[#02050c]/75 hover:bg-[#02050c]/90 backdrop-blur-md border-t md:border-t-0 md:border-l border-white/15 md:border-white/10 rounded-t-xl md:rounded-none p-3 md:p-2.5 space-y-3 text-xs text-slate-300 custom-scrollbar transition-colors">
+        <div className="flex md:hidden items-center justify-between pb-2 border-b border-white/10">
+          <span className="text-[11px] font-semibold tracking-widest text-cyan-300">TELEMETRY &amp; INSPECTOR</span>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close telemetry sheet"
+              className="min-w-[44px] min-h-[36px] flex items-center justify-center text-slate-300 hover:text-cyan-300 border border-white/15 rounded px-2"
+            >
+              ✕
+            </button>
+          )}
+        </div>
         {/* CONSERVATION TELEMETRY */}
         <Section title="TELEMETRY" collapsible defaultOpen={true}>
           <Telemetry label="TOTAL ENERGY" value={fmt(energy.total)} />

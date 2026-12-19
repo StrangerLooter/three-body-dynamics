@@ -5,23 +5,75 @@
 /* Design Tokens & Core Utilities */
 :root {
   --bg-space: #02040a;
-  --surface-panel: rgba(6, 13, 26, 0.85);
+  --surface-panel: rgba(6, 13, 26, 0.88);
   --accent-cyan: #22d3ee;
   --accent-violet: #b98cff;
   --accent-amber: #fbbf24;
   --accent-red: #f87171;
   --focus-ring: 0 0 0 2px rgba(34, 211, 238, 0.8);
+
+  /* Responsive layout & safe-area tokens */
+  --app-height: 100vh;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --topbar-h: clamp(42px, 5vh, 52px);
+  --transport-h: clamp(46px, 6.2vh, 58px);
+  --panel-w: clamp(224px, 19vw, 276px);
+  --overscan: 0px;
+
+  /* Documented stacking order */
+  --z-canvas: 0;
+  --z-labels: 5;
+  --z-panel: 20;
+  --z-chrome: 30;
+  --z-warning: 40;
+  --z-modal: 50;
+  --z-welcome: 60;
+}
+
+@supports (height: 100svh) {
+  :root {
+    --app-height: 100svh;
+  }
+}
+
+@supports (height: 100dvh) {
+  :root {
+    --app-height: 100dvh;
+  }
 }
 
 html, body, #root {
   margin: 0;
   padding: 0;
   width: 100%;
-  height: 100%;
+  height: var(--app-height);
   background: var(--bg-space);
   overflow: hidden;
   color: #e2e8f0;
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.touch-canvas {
+  touch-action: none;
+}
+
+/* 10-foot / TV scaling mode */
+.tv-mode {
+  --topbar-h: 64px;
+  --transport-h: 72px;
+  --panel-w: clamp(280px, 22vw, 340px);
+  --overscan: clamp(12px, 1.5vw, 28px);
+  font-size: 16px;
+}
+
+.tv-mode button:focus-visible,
+.tv-mode select:focus-visible,
+.tv-mode input:focus-visible {
+  outline: 3px solid var(--accent-cyan);
+  outline-offset: 3px;
 }
 
 * {
