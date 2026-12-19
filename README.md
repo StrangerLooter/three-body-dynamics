@@ -2,10 +2,12 @@
 
 **An interactive 3D numerical simulation & chaos laboratory for the classical Three-Body Problem**
 
-Built by **Ram Vishwakarma, Parth Thakur, Lucky Thorat, and Prabhas Kasanya**  
-*Department of Physics, Institute for Excellence in Higher Education (IEHE), Bhopal | College Model Competition Project 2026*
+Created & Developed by **Ram Vishwakarma** (B.Sc. Physics Student, IEHE Bhopal)  
+Academic Supervision: **Dr. Benoy Kumar Sinha** (Professor, Department of Physics & Electronics, IEHE Bhopal)  
+*Institute for Excellence in Higher Education (IEHE), Bhopal — Major Physics Project*
 
-🌐 **Live Production:** [https://three-body-dynamics.vercel.app](https://three-body-dynamics.vercel.app)  
+🌐 **Landing Page:** [https://three-body-dynamics.vercel.app/](https://three-body-dynamics.vercel.app/)  
+🚀 **3D Simulator:** [https://three-body-dynamics.vercel.app/app](https://three-body-dynamics.vercel.app/app)  
 📁 **GitHub Repository:** [https://github.com/StrangerLooter/three-body-dynamics](https://github.com/StrangerLooter/three-body-dynamics)
 
 ---
@@ -260,11 +262,9 @@ npm run build
 
 ---
 
-## 👥 Development Team
+## 👤 Creator & Academic Supervision
 
-- **Ram Vishwakarma**
-- **Parth Thakur**
-- **Lucky Thorat**
-- **Prabhas Kasanya**
+- **Creator & Lead Developer:** **Ram Vishwakarma** — B.Sc. Physics Student, Institute for Excellence in Higher Education (IEHE), Bhopal ([GitHub](https://github.com/StrangerLooter))
+- **Academic Supervisor:** **Dr. Benoy Kumar Sinha** — Professor, Department of Physics & Electronics, Institute for Excellence in Higher Education (IEHE), Bhopal
 
-*Department of Physics, Institute for Excellence in Higher Education (IEHE), Bhopal — 2026*
+*Department of Physics & Electronics, Institute for Excellence in Higher Education (IEHE), Bhopal — 2026*

@@ -3,15 +3,74 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Three-Body Dynamics — 3D Numerical Gravitational Simulator & Chaos Lab</title>
-    <meta name="description" content="A professional 3D numerical simulation of the classical Three-Body Problem featuring RK4, Velocity Verlet, Euler integrators, Chaos Lab, spacetime fabric warping, and Groq AI tutor." />
+    <title>Three-Body Dynamics — 3D Gravitational N-Body Simulator & Chaos Lab</title>
+    <meta
+      name="description"
+      content="Interactive 3D numerical gravitational simulator for the classical Three-Body Problem by Ram Vishwakarma (IEHE Bhopal). Compare RK4, Velocity Verlet, Yoshida4, Lyapunov chaos, Poincaré sections, and conservation laws."
+    />
+    <meta name="author" content="Ram Vishwakarma" />
+    <meta name="robots" content="index, follow" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="canonical" href="https://three-body-dynamics.vercel.app/" />
     <meta name="theme-color" content="#02040a" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Three-Body Dynamics" />
+    <meta property="og:title" content="Three-Body Dynamics — 3D Gravitational N-Body Simulator & Chaos Lab" />
+    <meta
+      property="og:description"
+      content="Explore Newtonian three-body orbits, symplectic integrators, Poincaré sections, and finite-time Lyapunov divergence in a browser-based 3D laboratory."
+    />
+    <meta property="og:url" content="https://three-body-dynamics.vercel.app/" />
+    <meta property="og:image" content="https://three-body-dynamics.vercel.app/og-preview.svg" />
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Three-Body Dynamics — 3D Gravitational N-Body Simulator & Chaos Lab" />
+    <meta
+      name="twitter:description"
+      content="Interactive 3D numerical simulation and chaos analysis workbench for the classical Three-Body Problem."
+    />
+    <meta name="twitter:image" content="https://three-body-dynamics.vercel.app/og-preview.svg" />
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Montserrat:wght@800;900&family=Orbitron:wght@600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    <link rel="preload" href="/models/sun.glb" as="fetch" crossorigin="anonymous" />
-    <link rel="preload" href="/models/realistic_jupiter.glb" as="fetch" crossorigin="anonymous" />
-    <link rel="preload" href="/models/mars.glb" as="fetch" crossorigin="anonymous" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Three-Body Dynamics",
+        "url": "https://three-body-dynamics.vercel.app/",
+        "applicationCategory": "EducationalApplication",
+        "applicationSubCategory": "Computational Physics Simulation",
+        "operatingSystem": "Web Browser",
+        "description": "Interactive 3D numerical gravitational simulator and chaos analysis laboratory for the classical Three-Body Problem featuring RK4, Velocity Verlet, Yoshida4, Adaptive RK4, Poincaré sections, and variational Lyapunov diagnostics.",
+        "author": {
+          "@type": "Person",
+          "name": "Ram Vishwakarma",
+          "url": "https://github.com/StrangerLooter",
+          "affiliation": {
+            "@type": "EducationalOrganization",
+            "name": "Institute for Excellence in Higher Education (IEHE), Bhopal",
+            "url": "https://www.iehe.ac.in/"
+          }
+        },
+        "contributor": {
+          "@type": "Person",
+          "name": "Dr. Benoy Kumar Sinha",
+          "jobTitle": "Professor, Department of Physics & Electronics",
+          "affiliation": {
+            "@type": "EducationalOrganization",
+            "name": "Institute for Excellence in Higher Education (IEHE), Bhopal",
+            "url": "https://www.iehe.ac.in/"
+          }
+        },
+        "codeRepository": "https://github.com/StrangerLooter/three-body-dynamics"
+      }
+    </script>
     <style>
       html, body, #root {
         margin: 0;

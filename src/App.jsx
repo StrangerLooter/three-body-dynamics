@@ -105,8 +105,8 @@ function makeInitialSimState(presetKey = 'solarSystem') {
   };
 }
 
-export default function App() {
-  const [entered, setEntered] = useState(false);
+export default function App({ initialEntered = false } = {}) {
+  const [entered, setEntered] = useState(initialEntered);
   const rootRef = useRef(null);
   const labelRefs = useRef([]);
   const historyRef = useRef(makeEmptyHistory());
