@@ -136,9 +136,8 @@ export function ChatPanel({
 
   return (
     <div
-      className={`fixed left-2 right-2 sm:left-auto sm:right-3 bottom-[calc(var(--transport-h)+var(--safe-bottom)+0.5rem+var(--overscan))] ${
-        isWide ? 'w-auto sm:w-[40rem]' : 'w-auto sm:w-[29rem]'
-      } max-w-[calc(100vw-1rem)] h-[min(36rem,calc(var(--app-height)-var(--topbar-h)-var(--transport-h)-1rem))] sm:h-[min(42rem,calc(var(--app-height)-var(--topbar-h)-var(--transport-h)-1.5rem))] bg-[#0C0C0F] border border-[#27272F] rounded-lg shadow-[0_20px_60px_rgba(0,0,0,0.95)] z-40 flex flex-col font-sans select-none overflow-hidden transition-all duration-200`}
+      className={`fixed left-2 right-2 sm:left-auto sm:right-3 bottom-[calc(var(--transport-h)+var(--safe-bottom)+0.5rem+var(--overscan))] ${isWide ? 'w-auto sm:w-[40rem]' : 'w-auto sm:w-[29rem]'
+        } max-w-[calc(100vw-1rem)] h-[min(36rem,calc(var(--app-height)-var(--topbar-h)-var(--transport-h)-1rem))] sm:h-[min(42rem,calc(var(--app-height)-var(--topbar-h)-var(--transport-h)-1.5rem))] bg-[#0C0C0F] border border-[#27272F] rounded-lg shadow-[0_20px_60px_rgba(0,0,0,0.95)] z-40 flex flex-col font-sans select-none overflow-hidden transition-all duration-200`}
       role="region"
       aria-label="Physics Copilot Chat"
     >
@@ -151,9 +150,8 @@ export function ChatPanel({
             title="Conversation History"
             aria-label="Toggle conversation history"
             aria-expanded={historyOpen}
-            className={`px-1.5 py-1 text-xs rounded border transition-colors ${
-              historyOpen ? 'border-[#C7A46A]/60 text-[#C7A46A] bg-[#C7A46A]/10' : 'border-transparent text-[#A0A0AC] hover:text-white'
-            }`}
+            className={`px-1.5 py-1 text-xs rounded border transition-colors ${historyOpen ? 'border-[#C7A46A]/60 text-[#C7A46A] bg-[#C7A46A]/10' : 'border-transparent text-[#A0A0AC] hover:text-white'
+              }`}
           >
             ☰
           </button>
@@ -189,11 +187,10 @@ export function ChatPanel({
             title="Toggle Temporary Chat (not saved locally)"
             aria-label="Toggle temporary chat"
             aria-pressed={temporaryChat}
-            className={`px-1.5 py-1 text-[10px] rounded border font-mono transition-colors ${
-              temporaryChat
+            className={`px-1.5 py-1 text-[10px] rounded border font-mono transition-colors ${temporaryChat
                 ? 'border-amber-400/50 text-amber-300 bg-amber-500/10'
                 : 'border-transparent text-[#8E8E99] hover:text-white'
-            }`}
+              }`}
           >
             ◌
           </button>
@@ -203,9 +200,8 @@ export function ChatPanel({
             title="Model & Generation Settings"
             aria-label="Toggle generation settings"
             aria-expanded={settingsOpen}
-            className={`px-1.5 py-1 text-xs rounded border transition-colors ${
-              settingsOpen ? 'border-[#C7A46A]/60 text-[#C7A46A] bg-[#C7A46A]/10' : 'border-transparent text-[#8E8E99] hover:text-white'
-            }`}
+            className={`px-1.5 py-1 text-xs rounded border transition-colors ${settingsOpen ? 'border-[#C7A46A]/60 text-[#C7A46A] bg-[#C7A46A]/10' : 'border-transparent text-[#8E8E99] hover:text-white'
+              }`}
           >
             ⚙
           </button>
@@ -282,11 +278,10 @@ export function ChatPanel({
                   key={st.id}
                   type="button"
                   onClick={() => setResponseStyle(st.id)}
-                  className={`px-2 py-0.5 text-[10px] rounded border ${
-                    responseStyle === st.id
+                  className={`px-2 py-0.5 text-[10px] rounded border ${responseStyle === st.id
                       ? 'border-[#C7A46A]/60 bg-[#C7A46A]/15 text-white'
                       : 'border-[#2A2A34] text-[#9A9AA6] hover:text-white'
-                  }`}
+                    }`}
                 >
                   {st.label}
                 </button>
@@ -390,11 +385,10 @@ export function ChatPanel({
               {conversations.map((c) => (
                 <div
                   key={c.id}
-                  className={`flex items-center justify-between gap-1.5 px-2 py-1.5 rounded border text-[11px] ${
-                    c.id === activeConv.id
+                  className={`flex items-center justify-between gap-1.5 px-2 py-1.5 rounded border text-[11px] ${c.id === activeConv.id
                       ? 'border-[#C7A46A]/50 bg-[#C7A46A]/10 text-white'
                       : 'border-[#22222B] bg-[#0C0C0F] text-[#B8B8C4] hover:border-[#353544]'
-                  }`}
+                    }`}
                 >
                   {renamingId === c.id ? (
                     <form
@@ -602,11 +596,10 @@ export function ChatPanel({
           <button
             type="button"
             onClick={() => setIncludeContext((v) => !v)}
-            className={`px-2 py-0.5 rounded border font-mono transition-colors ${
-              includeContext
+            className={`px-2 py-0.5 rounded border font-mono transition-colors ${includeContext
                 ? 'border-cyan-400/40 bg-cyan-400/10 text-cyan-200'
                 : 'border-[#2A2A34] text-[#8E8E99]'
-            }`}
+              }`}
           >
             {includeContext ? `● Live context (t=${simTimeLabel})` : '○ Context OFF'}
           </button>
