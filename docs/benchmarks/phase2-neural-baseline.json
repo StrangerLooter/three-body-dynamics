@@ -1,0 +1,1414 @@
+{
+  "schemaVersion": "1.0.0",
+  "reportId": "phase2-neural-baseline-v1",
+  "dataset": {
+    "datasetId": "tbd-sample-reference-v1",
+    "schemaVersion": "1.0.0",
+    "softeningConvention": "plummer_epsilon_squared",
+    "canonicalChecksum": "23d27dc58caca9108313325029a3c5e8836f6137d9ef1efaaf4212679981672b",
+    "fileSha256": "9e7c9dde7c2fb7a97e7b59f975e91bd39177f16f5e691b880e1091089d09c539",
+    "trajectoryCount": 8,
+    "completedTrajectoryCount": 7,
+    "excludedFailureCount": 1,
+    "splitCounts": {
+      "train": 4,
+      "val": 1,
+      "test": 1,
+      "ood": 1
+    },
+    "oodRegimes": [
+      "chaotic_scattering"
+    ],
+    "excludedFailures": [
+      {
+        "id": "singularity_demo_s999",
+        "split": "ood",
+        "regimeId": "singular_failure",
+        "terminationReason": "singularity",
+        "verificationStatus": "failure-fixture"
+      }
+    ]
+  },
+  "protocol": {
+    "splitStrategy": "grouped_disjoint",
+    "groupBy": [
+      "familyId",
+      "regimeId",
+      "seed"
+    ],
+    "windowSize": 3,
+    "rolloutHorizon": 3,
+    "seed": 42,
+    "metricUnits": "nondimensionalized by per-trajectory characteristicScales (L*, V* = L*/T*); raw-unit RMSE also reported",
+    "normalizationFitScope": "train split only"
+  },
+  "environment": {
+    "pythonVersion": "3.13.15",
+    "numpyVersion": "2.5.3",
+    "platform": "Windows-11-10.0.26300-SP0"
+  },
+  "models": [
+    {
+      "id": "classical-rk4-ref",
+      "name": "Classical RK4 Reference Solver",
+      "version": "1.0.0",
+      "architecture": "4th-order Runge-Kutta (substepped Newtonian gravity)",
+      "methodLabel": "reference-numerical",
+      "task": "one-step-and-short-horizon",
+      "isReferenceSolver": true,
+      "hyperparameters": {
+        "maxSubstep": 0.01
+      },
+      "training": {
+        "trainTimeMs": 0.0,
+        "parameterCount": 0,
+        "serializedBytes": 0
+      },
+      "metrics": {
+        "train": {
+          "windowCount": 62,
+          "positionRmse": 7.241344290051183e-08,
+          "positionMae": 1.486734657006029e-08,
+          "velocityRmse": 5.895337286511037e-07,
+          "velocityMae": 1.129230649023988e-07,
+          "positionRmseRaw": 9.7278734453477e-08,
+          "velocityRmseRaw": 8.515031133603299e-07,
+          "energyDriftMean": 1.0391220606861013e-06,
+          "energyDriftMax": 9.017373449049515e-06,
+          "relEnergyDriftMax": 6.292080208823896e-06,
+          "angularMomentumDriftMean": 2.74703652988621e-07,
+          "angularMomentumDriftMax": 2.186847612869016e-06,
+          "inferenceLatencyMsPerStep": 2.599245161271087,
+          "horizonCurve": [
+            {
+              "step": 1,
+              "positionRmse": 7.986588936353655e-09,
+              "velocityRmse": 2.3099607435135594e-08,
+              "trajectoryCount": 4
+            },
+            {
+              "step": 2,
+              "positionRmse": 1.3624319032148999e-08,
+              "velocityRmse": 4.288265243332709e-08,
+              "trajectoryCount": 4
+            },
+            {
+              "step": 3,
+              "positionRmse": 1.041642236166201e-07,
+              "velocityRmse": 5.347712093522033e-07,
+              "trajectoryCount": 4
+            }
+          ],
+          "byRegime": {
+            "periodic_choreography": {
+              "split": "train",
+              "unitKey": "normalized",
+              "trajectoryCount": 2,
+              "windowCount": 36,
+              "positionRmse": 2.36595526402377e-09,
+              "positionMae": 1.167814825857342e-09,
+              "velocityRmse": 6.11502394145409e-09,
+              "velocityMae": 2.6504213757085704e-09,
+              "positionRmseRaw": 1.931794389170835e-09,
+              "velocityRmseRaw": 1.1721457122491502e-08,
+              "energyDriftMean": 1.1452811964228637e-08,
+              "energyDriftMax": 3.404407489249195e-08,
+              "relEnergyDriftMax": 2.6449354546947668e-08,
+              "angularMomentumDriftMean": 6.423080420353247e-09,
+              "angularMomentumDriftMax": 2.16934960550752e-08
+            },
+            "hierarchical_triple": {
+              "split": "train",
+              "unitKey": "normalized",
+              "trajectoryCount": 1,
+              "windowCount": 13,
+              "positionRmse": 1.4172130815715836e-08,
+              "positionMae": 6.501047767623293e-09,
+              "velocityRmse": 7.998052200430353e-08,
+              "velocityMae": 3.7310620803923034e-08,
+              "positionRmseRaw": 2.079115940138676e-08,
+              "velocityRmseRaw": 1.143728870329542e-07,
+              "energyDriftMean": 1.0754752925830228e-08,
+              "energyDriftMax": 1.9909849768851018e-08,
+              "relEnergyDriftMax": 3.0421980830575686e-08,
+              "angularMomentumDriftMean": 1.711544973958631e-08,
+              "angularMomentumDriftMax": 3.1070375563445334e-08
+            },
+            "cr3bp": {
+              "split": "train",
+              "unitKey": "normalized",
+              "trajectoryCount": 1,
+              "windowCount": 13,
+              "positionRmse": 1.574550623556284e-07,
+              "positionMae": 6.117081020259775e-08,
+              "velocityRmse": 1.284930270784819e-06,
+              "velocityMae": 4.939059064594013e-07,
+              "positionRmseRaw": 2.1139855706541475e-07,
+              "velocityRmseRaw": 1.8559378108584516e-06,
+              "energyDriftMean": 4.91334267259925e-06,
+              "energyDriftMax": 9.017373449049515e-06,
+              "relEnergyDriftMax": 6.292080208823896e-06,
+              "angularMomentumDriftMean": 1.275222672580551e-06,
+              "angularMomentumDriftMax": 2.186847612869016e-06
+            }
+          }
+        },
+        "val": {
+          "windowCount": 8,
+          "positionRmse": 3.771127532252816e-09,
+          "positionMae": 1.6211465699793934e-09,
+          "velocityRmse": 7.511055795697507e-08,
+          "velocityMae": 3.232944192902034e-08,
+          "positionRmseRaw": 1.152502305630362e-08,
+          "velocityRmseRaw": 2.7008685510770445e-07,
+          "energyDriftMean": 1.1296790326104089e-14,
+          "energyDriftMax": 1.8453988337441274e-14,
+          "relEnergyDriftMax": 5.012478157047616e-12,
+          "angularMomentumDriftMean": 1.6974269212433057e-15,
+          "angularMomentumDriftMax": 2.517083763642347e-15,
+          "inferenceLatencyMsPerStep": 2.5076750001744585,
+          "horizonCurve": [
+            {
+              "step": 1,
+              "positionRmse": 3.781111584610738e-09,
+              "velocityRmse": 7.51774244798877e-08,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 2,
+              "positionRmse": 1.0461370947080923e-08,
+              "velocityRmse": 1.6563812896242385e-07,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 3,
+              "positionRmse": 2.251941236207079e-08,
+              "velocityRmse": 2.8123402418246643e-07,
+              "trajectoryCount": 1
+            }
+          ],
+          "byRegime": {
+            "astronomical_subset": {
+              "split": "val",
+              "unitKey": "astronomical",
+              "trajectoryCount": 1,
+              "windowCount": 8,
+              "positionRmse": 3.771127532252816e-09,
+              "positionMae": 1.6211465699793934e-09,
+              "velocityRmse": 7.511055795697507e-08,
+              "velocityMae": 3.232944192902034e-08,
+              "positionRmseRaw": 1.152502305630362e-08,
+              "velocityRmseRaw": 2.7008685510770445e-07,
+              "energyDriftMean": 1.1296790326104089e-14,
+              "energyDriftMax": 1.8453988337441274e-14,
+              "relEnergyDriftMax": 5.012478157047616e-12,
+              "angularMomentumDriftMean": 1.6974269212433057e-15,
+              "angularMomentumDriftMax": 2.517083763642347e-15
+            }
+          }
+        },
+        "test": {
+          "windowCount": 18,
+          "positionRmse": 1.4508544109078233e-11,
+          "positionMae": 1.067119479843372e-11,
+          "velocityRmse": 2.6093054107997227e-11,
+          "velocityMae": 1.9214009474579982e-11,
+          "positionRmseRaw": 1.4508544109078233e-11,
+          "velocityRmseRaw": 4.519449543969501e-11,
+          "energyDriftMean": 2.936539900133539e-14,
+          "energyDriftMax": 4.518607710224387e-14,
+          "relEnergyDriftMax": 5.217638755720736e-14,
+          "angularMomentumDriftMean": 3.903050722126661e-14,
+          "angularMomentumDriftMax": 5.995204332975845e-14,
+          "inferenceLatencyMsPerStep": 2.681772222280819,
+          "horizonCurve": [
+            {
+              "step": 1,
+              "positionRmse": 1.4529581197744336e-11,
+              "velocityRmse": 2.6101330180326896e-11,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 2,
+              "positionRmse": 2.983831276958298e-11,
+              "velocityRmse": 5.256069830665988e-11,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 3,
+              "positionRmse": 4.6694798485967227e-11,
+              "velocityRmse": 7.972615798232479e-11,
+              "trajectoryCount": 1
+            }
+          ],
+          "byRegime": {
+            "central_configuration": {
+              "split": "test",
+              "unitKey": "normalized",
+              "trajectoryCount": 1,
+              "windowCount": 18,
+              "positionRmse": 1.4508544109078233e-11,
+              "positionMae": 1.067119479843372e-11,
+              "velocityRmse": 2.6093054107997227e-11,
+              "velocityMae": 1.9214009474579982e-11,
+              "positionRmseRaw": 1.4508544109078233e-11,
+              "velocityRmseRaw": 4.519449543969501e-11,
+              "energyDriftMean": 2.936539900133539e-14,
+              "energyDriftMax": 4.518607710224387e-14,
+              "relEnergyDriftMax": 5.217638755720736e-14,
+              "angularMomentumDriftMean": 3.903050722126661e-14,
+              "angularMomentumDriftMax": 5.995204332975845e-14
+            }
+          }
+        },
+        "ood": {
+          "windowCount": 13,
+          "positionRmse": 4.682789817413976e-05,
+          "positionMae": 1.079725909566381e-05,
+          "velocityRmse": 0.0012582405491709705,
+          "velocityMae": 0.000278129075804612,
+          "positionRmseRaw": 4.48060310050378e-05,
+          "velocityRmseRaw": 0.002227965181969732,
+          "energyDriftMean": 0.003420377113057632,
+          "energyDriftMax": 0.04407583312593677,
+          "relEnergyDriftMax": 0.028083083058237108,
+          "angularMomentumDriftMean": 3.821607966853254e-05,
+          "angularMomentumDriftMax": 0.0004930643473291096,
+          "inferenceLatencyMsPerStep": 2.8631384616696427,
+          "horizonCurve": [
+            {
+              "step": 1,
+              "positionRmse": 2.809581460980837e-10,
+              "velocityRmse": 7.002878748737078e-10,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 2,
+              "positionRmse": 3.892495427977342e-10,
+              "velocityRmse": 1.3081999371231062e-09,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 3,
+              "positionRmse": 1.0737743019311872e-09,
+              "velocityRmse": 1.1011710838631338e-08,
+              "trajectoryCount": 1
+            }
+          ],
+          "byRegime": {
+            "chaotic_scattering": {
+              "split": "ood",
+              "unitKey": "normalized",
+              "trajectoryCount": 1,
+              "windowCount": 13,
+              "positionRmse": 4.682789817413976e-05,
+              "positionMae": 1.079725909566381e-05,
+              "velocityRmse": 0.0012582405491709705,
+              "velocityMae": 0.000278129075804612,
+              "positionRmseRaw": 4.48060310050378e-05,
+              "velocityRmseRaw": 0.002227965181969732,
+              "energyDriftMean": 0.003420377113057632,
+              "energyDriftMax": 0.04407583312593677,
+              "relEnergyDriftMax": 0.028083083058237108,
+              "angularMomentumDriftMean": 3.821607966853254e-05,
+              "angularMomentumDriftMax": 0.0004930643473291096
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "constant-velocity-v1",
+      "name": "Constant-Velocity Kinematic",
+      "version": "1.0.0",
+      "architecture": "kinematic extrapolation (a = 0)",
+      "methodLabel": "reference-numerical",
+      "task": "one-step-and-short-horizon",
+      "isReferenceSolver": false,
+      "hyperparameters": {},
+      "training": {
+        "trainTimeMs": 0.0,
+        "parameterCount": 0,
+        "serializedBytes": 2
+      },
+      "metrics": {
+        "train": {
+          "windowCount": 62,
+          "positionRmse": 0.008859747884346493,
+          "positionMae": 0.004015444322937395,
+          "velocityRmse": 0.14779277339004215,
+          "velocityMae": 0.053913735283912224,
+          "positionRmseRaw": 0.011121799903433989,
+          "velocityRmseRaw": 0.21776687632773392,
+          "energyDriftMean": 0.18773392058523733,
+          "energyDriftMax": 4.147824165090234,
+          "relEnergyDriftMax": 2.8942399343122127,
+          "angularMomentumDriftMean": 2.473724632112804e-07,
+          "angularMomentumDriftMax": 2.1667530174740177e-06,
+          "inferenceLatencyMsPerStep": 0.029800000007643605,
+          "horizonCurve": [
+            {
+              "step": 1,
+              "positionRmse": 0.004368830047591737,
+              "velocityRmse": 0.06206989642148956,
+              "trajectoryCount": 4
+            },
+            {
+              "step": 2,
+              "positionRmse": 0.018178152261777786,
+              "velocityRmse": 0.12960188340365295,
+              "trajectoryCount": 4
+            },
+            {
+              "step": 3,
+              "positionRmse": 0.04240003060492067,
+              "velocityRmse": 0.20511909197536546,
+              "trajectoryCount": 4
+            }
+          ],
+          "byRegime": {
+            "periodic_choreography": {
+              "split": "train",
+              "unitKey": "normalized",
+              "trajectoryCount": 2,
+              "windowCount": 36,
+              "positionRmse": 0.005346686857607424,
+              "positionMae": 0.003517521170123192,
+              "velocityRmse": 0.0454579570247282,
+              "velocityMae": 0.02986119572751929,
+              "positionRmseRaw": 0.004365551550883294,
+              "velocityRmseRaw": 0.08713514439891311,
+              "energyDriftMean": 0.0396752276895491,
+              "energyDriftMax": 0.07861376215665516,
+              "relEnergyDriftMax": 0.06107621587947315,
+              "angularMomentumDriftMean": 6.380546030569799e-09,
+              "angularMomentumDriftMax": 2.1616270717839114e-08
+            },
+            "hierarchical_triple": {
+              "split": "train",
+              "unitKey": "normalized",
+              "trajectoryCount": 1,
+              "windowCount": 13,
+              "positionRmse": 0.003796276604611523,
+              "positionMae": 0.002106583308141589,
+              "velocityRmse": 0.07777767116161283,
+              "velocityMae": 0.04311314148233133,
+              "positionRmseRaw": 0.005569310151350502,
+              "velocityRmseRaw": 0.11122278993096286,
+              "energyDriftMean": 0.027230351673255767,
+              "energyDriftMax": 0.03151025863980128,
+              "relEnergyDriftMax": 0.04814724849437359,
+              "angularMomentumDriftMean": 1.711995313660198e-08,
+              "angularMomentumDriftMax": 3.107548274156663e-08
+            },
+            "cr3bp": {
+              "split": "train",
+              "unitKey": "normalized",
+              "trajectoryCount": 1,
+              "windowCount": 13,
+              "positionRmse": 0.016756655940749893,
+              "positionMae": 0.007303169453218682,
+              "velocityRmse": 0.3039755239587071,
+              "velocityMae": 0.13132136170319658,
+              "positionRmseRaw": 0.02249742138563583,
+              "velocityRmseRaw": 0.4390585865378454,
+              "energyDriftMean": 0.758246177516048,
+              "energyDriftMax": 4.147824165090234,
+              "relEnergyDriftMax": 2.8942399343122127,
+              "angularMomentumDriftMean": 1.1449872054786957e-06,
+              "angularMomentumDriftMax": 2.1667530174740177e-06
+            }
+          }
+        },
+        "val": {
+          "windowCount": 8,
+          "positionRmse": 0.00537100059277377,
+          "positionMae": 0.002389856313563447,
+          "velocityRmse": 0.18234206605619402,
+          "velocityMae": 0.08074873950694113,
+          "positionRmseRaw": 0.016414429142935776,
+          "velocityRmseRaw": 0.6556760662484915,
+          "energyDriftMean": 7.989367317422647e-06,
+          "energyDriftMax": 7.99013031645146e-06,
+          "relEnergyDriftMax": 0.0021702817272252627,
+          "angularMomentumDriftMean": 1.1926223897340549e-17,
+          "angularMomentumDriftMax": 2.6020852139652106e-17,
+          "inferenceLatencyMsPerStep": 0.029912500053796975,
+          "horizonCurve": [
+            {
+              "step": 1,
+              "positionRmse": 0.005371268123652439,
+              "velocityRmse": 0.18235105987968642,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 2,
+              "positionRmse": 0.021308978876863283,
+              "velocityRmse": 0.36021518432418653,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 3,
+              "positionRmse": 0.047290773517565596,
+              "velocityRmse": 0.529218295890665,
+              "trajectoryCount": 1
+            }
+          ],
+          "byRegime": {
+            "astronomical_subset": {
+              "split": "val",
+              "unitKey": "astronomical",
+              "trajectoryCount": 1,
+              "windowCount": 8,
+              "positionRmse": 0.00537100059277377,
+              "positionMae": 0.002389856313563447,
+              "velocityRmse": 0.18234206605619402,
+              "velocityMae": 0.08074873950694113,
+              "positionRmseRaw": 0.016414429142935776,
+              "velocityRmseRaw": 0.6556760662484915,
+              "energyDriftMean": 7.989367317422647e-06,
+              "energyDriftMax": 7.99013031645146e-06,
+              "relEnergyDriftMax": 0.0021702817272252627,
+              "angularMomentumDriftMean": 1.1926223897340549e-17,
+              "angularMomentumDriftMax": 2.6020852139652106e-17
+            }
+          }
+        },
+        "test": {
+          "windowCount": 18,
+          "positionRmse": 0.0016663993962384694,
+          "positionMae": 0.0012271242171986402,
+          "velocityRmse": 0.019240379728945652,
+          "velocityMae": 0.014165773470047792,
+          "positionRmseRaw": 0.0016663993962384694,
+          "velocityRmseRaw": 0.03332531524745218,
+          "energyDriftMean": 0.004978452874980752,
+          "energyDriftMax": 0.004978452974639169,
+          "relEnergyDriftMax": 0.005748622330111634,
+          "angularMomentumDriftMean": 5.427757009278544e-16,
+          "angularMomentumDriftMax": 1.3322676295501878e-15,
+          "inferenceLatencyMsPerStep": 0.02954444446206455,
+          "horizonCurve": [
+            {
+              "step": 1,
+              "positionRmse": 0.0016663993942022178,
+              "velocityRmse": 0.0192403797050224,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 2,
+              "positionRmse": 0.00666239110412856,
+              "velocityRmse": 0.038452991655369535,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 3,
+              "positionRmse": 0.014978361882267395,
+              "velocityRmse": 0.05761010817007099,
+              "trajectoryCount": 1
+            }
+          ],
+          "byRegime": {
+            "central_configuration": {
+              "split": "test",
+              "unitKey": "normalized",
+              "trajectoryCount": 1,
+              "windowCount": 18,
+              "positionRmse": 0.0016663993962384694,
+              "positionMae": 0.0012271242171986402,
+              "velocityRmse": 0.019240379728945652,
+              "velocityMae": 0.014165773470047792,
+              "positionRmseRaw": 0.0016663993962384694,
+              "velocityRmseRaw": 0.03332531524745218,
+              "energyDriftMean": 0.004978452874980752,
+              "energyDriftMax": 0.004978452974639169,
+              "relEnergyDriftMax": 0.005748622330111634,
+              "angularMomentumDriftMean": 5.427757009278544e-16,
+              "angularMomentumDriftMax": 1.3322676295501878e-15
+            }
+          }
+        },
+        "ood": {
+          "windowCount": 13,
+          "positionRmse": 0.03301492115006296,
+          "positionMae": 0.01730263431866331,
+          "velocityRmse": 0.3588366311383616,
+          "velocityMae": 0.18222878425832717,
+          "positionRmseRaw": 0.03158945069833414,
+          "velocityRmseRaw": 0.6353916353421798,
+          "energyDriftMean": 1.322485858560316,
+          "energyDriftMax": 8.306847713234506,
+          "relEnergyDriftMax": 5.292739302654612,
+          "angularMomentumDriftMean": 6.167835092855494e-08,
+          "angularMomentumDriftMax": 1.7696871020287665e-07,
+          "inferenceLatencyMsPerStep": 0.029438461541968327,
+          "horizonCurve": [
+            {
+              "step": 1,
+              "positionRmse": 0.00333086582736216,
+              "velocityRmse": 0.036961148893075106,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 2,
+              "positionRmse": 0.014109952352891444,
+              "velocityRmse": 0.08098387499780205,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 3,
+              "positionRmse": 0.033946892945372835,
+              "velocityRmse": 0.135832600192564,
+              "trajectoryCount": 1
+            }
+          ],
+          "byRegime": {
+            "chaotic_scattering": {
+              "split": "ood",
+              "unitKey": "normalized",
+              "trajectoryCount": 1,
+              "windowCount": 13,
+              "positionRmse": 0.03301492115006296,
+              "positionMae": 0.01730263431866331,
+              "velocityRmse": 0.3588366311383616,
+              "velocityMae": 0.18222878425832717,
+              "positionRmseRaw": 0.03158945069833414,
+              "velocityRmseRaw": 0.6353916353421798,
+              "energyDriftMean": 1.322485858560316,
+              "energyDriftMax": 8.306847713234506,
+              "relEnergyDriftMax": 5.292739302654612,
+              "angularMomentumDriftMean": 6.167835092855494e-08,
+              "angularMomentumDriftMax": 1.7696871020287665e-07
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "persistence-v1",
+      "name": "Naive Persistence",
+      "version": "1.0.0",
+      "architecture": "naive non-learned baseline (state_{t+1} = state_t)",
+      "methodLabel": "reference-numerical",
+      "task": "one-step-and-short-horizon",
+      "isReferenceSolver": false,
+      "hyperparameters": {},
+      "training": {
+        "trainTimeMs": 0.0,
+        "parameterCount": 0,
+        "serializedBytes": 2
+      },
+      "metrics": {
+        "train": {
+          "windowCount": 62,
+          "positionRmse": 0.057616779410014377,
+          "positionMae": 0.03846040270975821,
+          "velocityRmse": 0.14779277339004215,
+          "velocityMae": 0.053913735283912224,
+          "positionRmseRaw": 0.05707831103803328,
+          "velocityRmseRaw": 0.21776687632773392,
+          "energyDriftMean": 1.4199936736243814e-06,
+          "energyDriftMax": 2.646308169063083e-05,
+          "relEnergyDriftMax": 1.84652253243054e-05,
+          "angularMomentumDriftMean": 2.4737246318408346e-07,
+          "angularMomentumDriftMax": 2.1667530173629954e-06,
+          "inferenceLatencyMsPerStep": 0.017546774283654223,
+          "horizonCurve": [
+            {
+              "step": 1,
+              "positionRmse": 0.052150046061858045,
+              "velocityRmse": 0.06206989642148956,
+              "trajectoryCount": 4
+            },
+            {
+              "step": 2,
+              "positionRmse": 0.10507298568899166,
+              "velocityRmse": 0.12960188340365295,
+              "trajectoryCount": 4
+            },
+            {
+              "step": 3,
+              "positionRmse": 0.15832036233706245,
+              "velocityRmse": 0.20511909197536546,
+              "trajectoryCount": 4
+            }
+          ],
+          "byRegime": {
+            "periodic_choreography": {
+              "split": "train",
+              "unitKey": "normalized",
+              "trajectoryCount": 2,
+              "windowCount": 36,
+              "positionRmse": 0.06570319863983574,
+              "positionMae": 0.04593841764968557,
+              "velocityRmse": 0.0454579570247282,
+              "velocityMae": 0.02986119572751929,
+              "positionRmseRaw": 0.053646437197274216,
+              "velocityRmseRaw": 0.08713514439891311,
+              "energyDriftMean": 1.1441210096613869e-08,
+              "energyDriftMax": 3.370414236592012e-08,
+              "relEnergyDriftMax": 2.6185255847079022e-08,
+              "angularMomentumDriftMean": 6.380546002235982e-09,
+              "angularMomentumDriftMax": 2.1616270662327963e-08
+            },
+            "hierarchical_triple": {
+              "split": "train",
+              "unitKey": "normalized",
+              "trajectoryCount": 1,
+              "windowCount": 13,
+              "positionRmse": 0.04065975650557045,
+              "positionMae": 0.026609883766089713,
+              "velocityRmse": 0.07777767116161283,
+              "velocityMae": 0.04311314148233133,
+              "positionRmseRaw": 0.05964970897611548,
+              "velocityRmseRaw": 0.11122278993096286,
+              "energyDriftMean": 1.0776287896218351e-08,
+              "energyDriftMax": 1.99213681106869e-08,
+              "relEnergyDriftMax": 3.043958070092124e-08,
+              "angularMomentumDriftMean": 1.7119953119517234e-08,
+              "angularMomentumDriftMax": 3.107548274156663e-08
+            },
+            "cr3bp": {
+              "split": "train",
+              "unitKey": "normalized",
+              "trajectoryCount": 1,
+              "windowCount": 13,
+              "positionRmse": 0.047166159733186955,
+              "positionMae": 0.029602572589012482,
+              "velocityRmse": 0.3039755239587071,
+              "velocityMae": 0.13132136170319658,
+              "positionRmseRaw": 0.06332510343422548,
+              "velocityRmseRaw": 0.4390585865378454,
+              "energyDriftMean": 6.729817881429439e-06,
+              "energyDriftMax": 2.646308169063083e-05,
+              "relEnergyDriftMax": 1.84652253243054e-05,
+              "angularMomentumDriftMean": 1.144987205444535e-06,
+              "angularMomentumDriftMax": 2.1667530173629954e-06
+            }
+          }
+        },
+        "val": {
+          "windowCount": 8,
+          "positionRmse": 0.03727123901313716,
+          "positionMae": 0.02036273806244978,
+          "velocityRmse": 0.18234206605619402,
+          "velocityMae": 0.08074873950694113,
+          "positionRmseRaw": 0.11390542623913882,
+          "velocityRmseRaw": 0.6556760662484915,
+          "energyDriftMean": 8.419371970436185e-16,
+          "energyDriftMax": 2.6233355765459265e-15,
+          "relEnergyDriftMax": 7.125512401762791e-13,
+          "angularMomentumDriftMean": 1.1275702593849246e-17,
+          "angularMomentumDriftMax": 2.42861286636753e-17,
+          "inferenceLatencyMsPerStep": 0.016474999938509427,
+          "horizonCurve": [
+            {
+              "step": 1,
+              "positionRmse": 0.03727339536845915,
+              "velocityRmse": 0.18235105987968642,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 2,
+              "positionRmse": 0.07377489639094817,
+              "velocityRmse": 0.36021518432418653,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 3,
+              "positionRmse": 0.10875980350762104,
+              "velocityRmse": 0.529218295890665,
+              "trajectoryCount": 1
+            }
+          ],
+          "byRegime": {
+            "astronomical_subset": {
+              "split": "val",
+              "unitKey": "astronomical",
+              "trajectoryCount": 1,
+              "windowCount": 8,
+              "positionRmse": 0.03727123901313716,
+              "positionMae": 0.02036273806244978,
+              "velocityRmse": 0.18234206605619402,
+              "velocityMae": 0.08074873950694113,
+              "positionRmseRaw": 0.11390542623913882,
+              "velocityRmseRaw": 0.6556760662484915,
+              "energyDriftMean": 8.419371970436185e-16,
+              "energyDriftMax": 2.6233355765459265e-15,
+              "relEnergyDriftMax": 7.125512401762791e-13,
+              "angularMomentumDriftMean": 1.1275702593849246e-17,
+              "angularMomentumDriftMax": 2.42861286636753e-17
+            }
+          }
+        },
+        "test": {
+          "windowCount": 18,
+          "positionRmse": 0.04385858126664285,
+          "positionMae": 0.03229098051474562,
+          "velocityRmse": 0.019240379728945652,
+          "velocityMae": 0.014165773470047792,
+          "positionRmseRaw": 0.04385858126664285,
+          "velocityRmseRaw": 0.03332531524745218,
+          "energyDriftMean": 5.427757009278544e-16,
+          "energyDriftMax": 1.1102230246251565e-15,
+          "relEnergyDriftMax": 1.2819751242557092e-15,
+          "angularMomentumDriftMean": 5.427757009278544e-16,
+          "angularMomentumDriftMax": 1.3322676295501878e-15,
+          "inferenceLatencyMsPerStep": 0.01751666660412512,
+          "horizonCurve": [
+            {
+              "step": 1,
+              "positionRmse": 0.04385858123937619,
+              "velocityRmse": 0.0192403797050224,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 2,
+              "positionRmse": 0.08765386568462274,
+              "velocityRmse": 0.038452991655369535,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 3,
+              "positionRmse": 0.13132264789078976,
+              "velocityRmse": 0.05761010817007099,
+              "trajectoryCount": 1
+            }
+          ],
+          "byRegime": {
+            "central_configuration": {
+              "split": "test",
+              "unitKey": "normalized",
+              "trajectoryCount": 1,
+              "windowCount": 18,
+              "positionRmse": 0.04385858126664285,
+              "positionMae": 0.03229098051474562,
+              "velocityRmse": 0.019240379728945652,
+              "velocityMae": 0.014165773470047792,
+              "positionRmseRaw": 0.04385858126664285,
+              "velocityRmseRaw": 0.03332531524745218,
+              "energyDriftMean": 5.427757009278544e-16,
+              "energyDriftMax": 1.1102230246251565e-15,
+              "relEnergyDriftMax": 1.2819751242557092e-15,
+              "angularMomentumDriftMean": 5.427757009278544e-16,
+              "angularMomentumDriftMax": 1.3322676295501878e-15
+            }
+          }
+        },
+        "ood": {
+          "windowCount": 13,
+          "positionRmse": 0.09647324458090278,
+          "positionMae": 0.06856172330977085,
+          "velocityRmse": 0.3588366311383616,
+          "velocityMae": 0.18222878425832717,
+          "positionRmseRaw": 0.09230786254326548,
+          "velocityRmseRaw": 0.6353916353421798,
+          "energyDriftMean": 1.5187103554577145e-06,
+          "energyDriftMax": 5.039279158625121e-06,
+          "relEnergyDriftMax": 3.2107956929811228e-06,
+          "angularMomentumDriftMean": 6.16783509705832e-08,
+          "angularMomentumDriftMax": 1.7696871040608494e-07,
+          "inferenceLatencyMsPerStep": 0.016476923169998024,
+          "horizonCurve": [
+            {
+              "step": 1,
+              "positionRmse": 0.04968729399986909,
+              "velocityRmse": 0.036961148893075106,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 2,
+              "positionRmse": 0.10508492806688889,
+              "velocityRmse": 0.08098387499780205,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 3,
+              "positionRmse": 0.16745944910465305,
+              "velocityRmse": 0.135832600192564,
+              "trajectoryCount": 1
+            }
+          ],
+          "byRegime": {
+            "chaotic_scattering": {
+              "split": "ood",
+              "unitKey": "normalized",
+              "trajectoryCount": 1,
+              "windowCount": 13,
+              "positionRmse": 0.09647324458090278,
+              "positionMae": 0.06856172330977085,
+              "velocityRmse": 0.3588366311383616,
+              "velocityMae": 0.18222878425832717,
+              "positionRmseRaw": 0.09230786254326548,
+              "velocityRmseRaw": 0.6353916353421798,
+              "energyDriftMean": 1.5187103554577145e-06,
+              "energyDriftMax": 5.039279158625121e-06,
+              "relEnergyDriftMax": 3.2107956929811228e-06,
+              "angularMomentumDriftMean": 6.16783509705832e-08,
+              "angularMomentumDriftMax": 1.7696871040608494e-07
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "ridge-transition-v1",
+      "name": "Ridge Linear State-Transition",
+      "version": "1.0.0",
+      "architecture": "linear-ridge (closed-form L2 normal equations)",
+      "methodLabel": "ml-prediction",
+      "task": "one-step-and-short-horizon",
+      "isReferenceSolver": false,
+      "hyperparameters": {
+        "alpha": 1.0,
+        "seed": 42
+      },
+      "training": {
+        "trainTimeMs": 0.7126000000425847,
+        "parameterCount": 360,
+        "serializedBytes": 9540
+      },
+      "metrics": {
+        "train": {
+          "windowCount": 62,
+          "positionRmse": 0.0037227339071701344,
+          "positionMae": 0.0018897963357920342,
+          "velocityRmse": 0.06376093732933455,
+          "velocityMae": 0.018736407125941868,
+          "positionRmseRaw": 0.004541075884416283,
+          "velocityRmseRaw": 0.09301984361280051,
+          "energyDriftMean": 0.1662624314219087,
+          "energyDriftMax": 2.31570328903208,
+          "relEnergyDriftMax": 1.615835355689187,
+          "angularMomentumDriftMean": 0.04066008748710661,
+          "angularMomentumDriftMax": 0.2589759271163547,
+          "inferenceLatencyMsPerStep": 0.051396774236514654,
+          "horizonCurve": [
+            {
+              "step": 1,
+              "positionRmse": 0.0030231828036059423,
+              "velocityRmse": 0.04032786555788799,
+              "trajectoryCount": 4
+            },
+            {
+              "step": 2,
+              "positionRmse": 0.007746758061043409,
+              "velocityRmse": 0.06681398182000389,
+              "trajectoryCount": 4
+            },
+            {
+              "step": 3,
+              "positionRmse": 0.014718563090374007,
+              "velocityRmse": 0.10582932440527382,
+              "trajectoryCount": 4
+            }
+          ],
+          "byRegime": {
+            "periodic_choreography": {
+              "split": "train",
+              "unitKey": "normalized",
+              "trajectoryCount": 2,
+              "windowCount": 36,
+              "positionRmse": 0.0025863767865556995,
+              "positionMae": 0.0017613655660644611,
+              "velocityRmse": 0.01363130704179055,
+              "velocityMae": 0.00821425486038061,
+              "positionRmseRaw": 0.002111767809190409,
+              "velocityRmseRaw": 0.026128888871671474,
+              "energyDriftMean": 0.04719153510686088,
+              "energyDriftMax": 0.096232916940312,
+              "relEnergyDriftMax": 0.07476480260600697,
+              "angularMomentumDriftMean": 0.02220597421505154,
+              "angularMomentumDriftMax": 0.046593533380070516
+            },
+            "hierarchical_triple": {
+              "split": "train",
+              "unitKey": "normalized",
+              "trajectoryCount": 1,
+              "windowCount": 13,
+              "positionRmse": 0.0008427145779869265,
+              "positionMae": 0.000527278648502182,
+              "velocityRmse": 0.005085614020923635,
+              "velocityMae": 0.003147158892440512,
+              "positionRmseRaw": 0.0012363005499052453,
+              "velocityRmseRaw": 0.007272475139347171,
+              "energyDriftMean": 0.011160437706398595,
+              "energyDriftMax": 0.022345933049619404,
+              "relEnergyDriftMax": 0.034144283094511785,
+              "angularMomentumDriftMean": 0.005427713200493813,
+              "angularMomentumDriftMax": 0.010741639450615029
+            },
+            "cr3bp": {
+              "split": "train",
+              "unitKey": "normalized",
+              "trajectoryCount": 1,
+              "windowCount": 13,
+              "positionRmse": 0.006845513759279131,
+              "positionMae": 0.0036079684623274728,
+              "velocityRmse": 0.1372905021521631,
+              "velocityMae": 0.06346392317176672,
+              "positionRmseRaw": 0.009190760267933185,
+              "velocityRmseRaw": 0.19830074814901275,
+              "energyDriftMean": 0.6510992149329358,
+              "energyDriftMax": 2.31570328903208,
+              "relEnergyDriftMax": 1.615835355689187,
+              "angularMomentumDriftMean": 0.12699616006556425,
+              "angularMomentumDriftMax": 0.2589759271163547
+            }
+          }
+        },
+        "val": {
+          "windowCount": 8,
+          "positionRmse": 0.018998608947550677,
+          "positionMae": 0.012393727397650767,
+          "velocityRmse": 0.0956323402760935,
+          "velocityMae": 0.05950853724170084,
+          "positionRmseRaw": 0.058062052870276354,
+          "velocityRmseRaw": 0.3438802577735526,
+          "energyDriftMean": 0.32363998836323693,
+          "energyDriftMax": 0.5397857680434883,
+          "relEnergyDriftMax": 146.61678127939624,
+          "angularMomentumDriftMean": 0.0741592010874276,
+          "angularMomentumDriftMax": 0.13689881895482828,
+          "inferenceLatencyMsPerStep": 0.04692499999237043,
+          "horizonCurve": [
+            {
+              "step": 1,
+              "positionRmse": 0.022618411889237904,
+              "velocityRmse": 0.11629694828035327,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 2,
+              "positionRmse": 0.05181634044003196,
+              "velocityRmse": 0.21612156325854578,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 3,
+              "positionRmse": 0.08348611913016689,
+              "velocityRmse": 0.32926975812397685,
+              "trajectoryCount": 1
+            }
+          ],
+          "byRegime": {
+            "astronomical_subset": {
+              "split": "val",
+              "unitKey": "astronomical",
+              "trajectoryCount": 1,
+              "windowCount": 8,
+              "positionRmse": 0.018998608947550677,
+              "positionMae": 0.012393727397650767,
+              "velocityRmse": 0.0956323402760935,
+              "velocityMae": 0.05950853724170084,
+              "positionRmseRaw": 0.058062052870276354,
+              "velocityRmseRaw": 0.3438802577735526,
+              "energyDriftMean": 0.32363998836323693,
+              "energyDriftMax": 0.5397857680434883,
+              "relEnergyDriftMax": 146.61678127939624,
+              "angularMomentumDriftMean": 0.0741592010874276,
+              "angularMomentumDriftMax": 0.13689881895482828
+            }
+          }
+        },
+        "test": {
+          "windowCount": 18,
+          "positionRmse": 0.05848158625283311,
+          "positionMae": 0.0418602839402824,
+          "velocityRmse": 0.11869405229636655,
+          "velocityMae": 0.08576333913825239,
+          "positionRmseRaw": 0.05848158625283311,
+          "velocityRmseRaw": 0.20558412913354424,
+          "energyDriftMean": 0.7223314444128461,
+          "energyDriftMax": 0.8221682602367225,
+          "relEnergyDriftMax": 0.949358132733676,
+          "angularMomentumDriftMean": 0.6929463163203071,
+          "angularMomentumDriftMax": 0.7263013573478542,
+          "inferenceLatencyMsPerStep": 0.046633333315387264,
+          "horizonCurve": [
+            {
+              "step": 1,
+              "positionRmse": 0.039242594129261725,
+              "velocityRmse": 0.14976812566965877,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 2,
+              "positionRmse": 0.09220301940831005,
+              "velocityRmse": 0.2765434511582897,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 3,
+              "positionRmse": 0.15619062941114123,
+              "velocityRmse": 0.3753736900974158,
+              "trajectoryCount": 1
+            }
+          ],
+          "byRegime": {
+            "central_configuration": {
+              "split": "test",
+              "unitKey": "normalized",
+              "trajectoryCount": 1,
+              "windowCount": 18,
+              "positionRmse": 0.05848158625283311,
+              "positionMae": 0.0418602839402824,
+              "velocityRmse": 0.11869405229636655,
+              "velocityMae": 0.08576333913825239,
+              "positionRmseRaw": 0.05848158625283311,
+              "velocityRmseRaw": 0.20558412913354424,
+              "energyDriftMean": 0.7223314444128461,
+              "energyDriftMax": 0.8221682602367225,
+              "relEnergyDriftMax": 0.949358132733676,
+              "angularMomentumDriftMean": 0.6929463163203071,
+              "angularMomentumDriftMax": 0.7263013573478542
+            }
+          }
+        },
+        "ood": {
+          "windowCount": 13,
+          "positionRmse": 2.243174583191461,
+          "positionMae": 1.2182001599805292,
+          "velocityRmse": 13.566758394402195,
+          "velocityMae": 6.783547975710425,
+          "positionRmseRaw": 2.146322039704395,
+          "velocityRmseRaw": 24.022644441747765,
+          "energyDriftMean": 2690.891520915212,
+          "energyDriftMax": 11325.18350967798,
+          "relEnergyDriftMax": 7215.883321894765,
+          "angularMomentumDriftMean": 221.17574642082275,
+          "angularMomentumDriftMax": 845.8587899247283,
+          "inferenceLatencyMsPerStep": 0.04329230761448763,
+          "horizonCurve": [
+            {
+              "step": 1,
+              "positionRmse": 0.27921957480693366,
+              "velocityRmse": 2.334205698502745,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 2,
+              "positionRmse": 0.7588829255906525,
+              "velocityRmse": 3.7248438213173003,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 3,
+              "positionRmse": 1.4109596928823152,
+              "velocityRmse": 4.567866540297262,
+              "trajectoryCount": 1
+            }
+          ],
+          "byRegime": {
+            "chaotic_scattering": {
+              "split": "ood",
+              "unitKey": "normalized",
+              "trajectoryCount": 1,
+              "windowCount": 13,
+              "positionRmse": 2.243174583191461,
+              "positionMae": 1.2182001599805292,
+              "velocityRmse": 13.566758394402195,
+              "velocityMae": 6.783547975710425,
+              "positionRmseRaw": 2.146322039704395,
+              "velocityRmseRaw": 24.022644441747765,
+              "energyDriftMean": 2690.891520915212,
+              "energyDriftMax": 11325.18350967798,
+              "relEnergyDriftMax": 7215.883321894765,
+              "angularMomentumDriftMean": 221.17574642082275,
+              "angularMomentumDriftMax": 845.8587899247283
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "windowed-seq-mlp-v1",
+      "name": "Windowed Sequence MLP",
+      "version": "1.0.0",
+      "architecture": "windowed-mlp (tanh-tanh-linear, residual delta prediction)",
+      "methodLabel": "ml-prediction",
+      "task": "one-step-and-short-horizon",
+      "isReferenceSolver": false,
+      "hyperparameters": {
+        "windowSize": 3,
+        "hiddenDim": 32,
+        "epochs": 200,
+        "learningRate": 0.01,
+        "l2Reg": 0.01,
+        "seed": 42
+      },
+      "training": {
+        "trainTimeMs": 131.14760000007664,
+        "finalLoss": 0.00825233972805231,
+        "initialLoss": 0.9948185322643528,
+        "parameterCount": 3442,
+        "serializedBytes": 77617
+      },
+      "metrics": {
+        "train": {
+          "windowCount": 62,
+          "positionRmse": 0.0011084758817120942,
+          "positionMae": 0.0006224917900929181,
+          "velocityRmse": 0.0032393307974572165,
+          "velocityMae": 0.0014390915302423947,
+          "positionRmseRaw": 0.0013638974523458166,
+          "velocityRmseRaw": 0.0051760819741005866,
+          "energyDriftMean": 0.009399714960418824,
+          "energyDriftMax": 0.08385236556699094,
+          "relEnergyDriftMax": 0.058509921190271076,
+          "angularMomentumDriftMean": 0.003646055298523954,
+          "angularMomentumDriftMax": 0.012437583638983599,
+          "inferenceLatencyMsPerStep": 0.082470967710481,
+          "horizonCurve": [
+            {
+              "step": 1,
+              "positionRmse": 0.0022209646552260893,
+              "velocityRmse": 0.0037729071000008043,
+              "trajectoryCount": 4
+            },
+            {
+              "step": 2,
+              "positionRmse": 0.0024377241231604823,
+              "velocityRmse": 0.002192741749584817,
+              "trajectoryCount": 4
+            },
+            {
+              "step": 3,
+              "positionRmse": 0.0017318172930484324,
+              "velocityRmse": 0.0022585177147799763,
+              "trajectoryCount": 4
+            }
+          ],
+          "byRegime": {
+            "periodic_choreography": {
+              "split": "train",
+              "unitKey": "normalized",
+              "trajectoryCount": 2,
+              "windowCount": 36,
+              "positionRmse": 0.0007835218475528617,
+              "positionMae": 0.00047605180462884165,
+              "velocityRmse": 0.002312951158875153,
+              "velocityMae": 0.001179351591808695,
+              "positionRmseRaw": 0.0006397429114197222,
+              "velocityRmseRaw": 0.004433532573991096,
+              "energyDriftMean": 0.006666881411622262,
+              "energyDriftMax": 0.02121117645283621,
+              "relEnergyDriftMax": 0.01647928246341216,
+              "angularMomentumDriftMean": 0.0040255584304685075,
+              "angularMomentumDriftMax": 0.008272896316594601
+            },
+            "hierarchical_triple": {
+              "split": "train",
+              "unitKey": "normalized",
+              "trajectoryCount": 1,
+              "windowCount": 13,
+              "positionRmse": 0.0008280980855353946,
+              "positionMae": 0.0005598001066500632,
+              "velocityRmse": 0.0019382484920466494,
+              "velocityMae": 0.0010956313296808708,
+              "positionRmseRaw": 0.0012148574918075903,
+              "velocityRmseRaw": 0.0027717132905273746,
+              "energyDriftMean": 0.0041197741107203804,
+              "energyDriftMax": 0.010835755025810134,
+              "relEnergyDriftMax": 0.016556886943252594,
+              "angularMomentumDriftMean": 0.002164167809031944,
+              "angularMomentumDriftMax": 0.005675819643897331
+            },
+            "cr3bp": {
+              "split": "train",
+              "unitKey": "normalized",
+              "trajectoryCount": 1,
+              "windowCount": 13,
+              "positionRmse": 0.0018639335410137285,
+              "positionMae": 0.0010907095871286005,
+              "velocityRmse": 0.005610108492381028,
+              "velocityMae": 0.0025018315603126257,
+              "positionRmseRaw": 0.002502509955165288,
+              "velocityRmseRaw": 0.008103173153254869,
+              "energyDriftMean": 0.02224750256063083,
+              "energyDriftMax": 0.08385236556699094,
+              "relEnergyDriftMax": 0.058509921190271076,
+              "angularMomentumDriftMean": 0.004077011038015662,
+              "angularMomentumDriftMax": 0.012437583638983599
+            }
+          }
+        },
+        "val": {
+          "windowCount": 8,
+          "positionRmse": 0.02844302949068583,
+          "positionMae": 0.018946008436488155,
+          "velocityRmse": 0.15764374147691707,
+          "velocityMae": 0.09104065744219231,
+          "positionRmseRaw": 0.08692534735770423,
+          "velocityRmseRaw": 0.5668644132200671,
+          "energyDriftMean": 0.5703114018232038,
+          "energyDriftMax": 1.091754048721747,
+          "relEnergyDriftMax": 296.54258049915006,
+          "angularMomentumDriftMean": 0.1310240028561761,
+          "angularMomentumDriftMax": 0.22940828525216042,
+          "inferenceLatencyMsPerStep": 0.06530000007387571,
+          "horizonCurve": [
+            {
+              "step": 1,
+              "positionRmse": 0.017006477943925024,
+              "velocityRmse": 0.10272805294505195,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 2,
+              "positionRmse": 0.03602816877727715,
+              "velocityRmse": 0.18179869962454726,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 3,
+              "positionRmse": 0.06456605298693634,
+              "velocityRmse": 0.21655933449648412,
+              "trajectoryCount": 1
+            }
+          ],
+          "byRegime": {
+            "astronomical_subset": {
+              "split": "val",
+              "unitKey": "astronomical",
+              "trajectoryCount": 1,
+              "windowCount": 8,
+              "positionRmse": 0.02844302949068583,
+              "positionMae": 0.018946008436488155,
+              "velocityRmse": 0.15764374147691707,
+              "velocityMae": 0.09104065744219231,
+              "positionRmseRaw": 0.08692534735770423,
+              "velocityRmseRaw": 0.5668644132200671,
+              "energyDriftMean": 0.5703114018232038,
+              "energyDriftMax": 1.091754048721747,
+              "relEnergyDriftMax": 296.54258049915006,
+              "angularMomentumDriftMean": 0.1310240028561761,
+              "angularMomentumDriftMax": 0.22940828525216042
+            }
+          }
+        },
+        "test": {
+          "windowCount": 18,
+          "positionRmse": 0.03689815535317622,
+          "positionMae": 0.02579682111925681,
+          "velocityRmse": 0.24381987997719273,
+          "velocityMae": 0.14337534768782562,
+          "positionRmseRaw": 0.03689815535317622,
+          "velocityRmseRaw": 0.4223084200158434,
+          "energyDriftMean": 0.21002023712138873,
+          "energyDriftMax": 0.42504622921622526,
+          "relEnergyDriftMax": 0.49080110971204605,
+          "angularMomentumDriftMean": 1.2778296474303996,
+          "angularMomentumDriftMax": 1.8499904104657032,
+          "inferenceLatencyMsPerStep": 0.06217777788858964,
+          "horizonCurve": [
+            {
+              "step": 1,
+              "positionRmse": 0.019726186796579327,
+              "velocityRmse": 0.18716362145618967,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 2,
+              "positionRmse": 0.0426221487917893,
+              "velocityRmse": 0.3301572041508247,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 3,
+              "positionRmse": 0.07204787038389592,
+              "velocityRmse": 0.3640630317332005,
+              "trajectoryCount": 1
+            }
+          ],
+          "byRegime": {
+            "central_configuration": {
+              "split": "test",
+              "unitKey": "normalized",
+              "trajectoryCount": 1,
+              "windowCount": 18,
+              "positionRmse": 0.03689815535317622,
+              "positionMae": 0.02579682111925681,
+              "velocityRmse": 0.24381987997719273,
+              "velocityMae": 0.14337534768782562,
+              "positionRmseRaw": 0.03689815535317622,
+              "velocityRmseRaw": 0.4223084200158434,
+              "energyDriftMean": 0.21002023712138873,
+              "energyDriftMax": 0.42504622921622526,
+              "relEnergyDriftMax": 0.49080110971204605,
+              "angularMomentumDriftMean": 1.2778296474303996,
+              "angularMomentumDriftMax": 1.8499904104657032
+            }
+          }
+        },
+        "ood": {
+          "windowCount": 13,
+          "positionRmse": 0.08721513735656339,
+          "positionMae": 0.06015131627747817,
+          "velocityRmse": 0.3617819077124676,
+          "velocityMae": 0.1990959420557288,
+          "positionRmseRaw": 0.08344948846465275,
+          "velocityRmseRaw": 0.6406068333921098,
+          "energyDriftMean": 0.8180379542670745,
+          "energyDriftMax": 3.9240640547083396,
+          "relEnergyDriftMax": 2.50023218981127,
+          "angularMomentumDriftMean": 0.2652288300860032,
+          "angularMomentumDriftMax": 0.47682955869709887,
+          "inferenceLatencyMsPerStep": 0.06076153840695042,
+          "horizonCurve": [
+            {
+              "step": 1,
+              "positionRmse": 0.06567768970162881,
+              "velocityRmse": 0.1139166991547799,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 2,
+              "positionRmse": 0.1237235908691968,
+              "velocityRmse": 0.17730869171285202,
+              "trajectoryCount": 1
+            },
+            {
+              "step": 3,
+              "positionRmse": 0.17262111969424482,
+              "velocityRmse": 0.20637326379068122,
+              "trajectoryCount": 1
+            }
+          ],
+          "byRegime": {
+            "chaotic_scattering": {
+              "split": "ood",
+              "unitKey": "normalized",
+              "trajectoryCount": 1,
+              "windowCount": 13,
+              "positionRmse": 0.08721513735656339,
+              "positionMae": 0.06015131627747817,
+              "velocityRmse": 0.3617819077124676,
+              "velocityMae": 0.1990959420557288,
+              "positionRmseRaw": 0.08344948846465275,
+              "velocityRmseRaw": 0.6406068333921098,
+              "energyDriftMean": 0.8180379542670745,
+              "energyDriftMax": 3.9240640547083396,
+              "relEnergyDriftMax": 2.50023218981127,
+              "angularMomentumDriftMean": 0.2652288300860032,
+              "angularMomentumDriftMax": 0.47682955869709887
+            }
+          }
+        }
+      }
+    }
+  ],
+  "scientificClaims": {
+    "mlReplacesReferenceSolver": false,
+    "generalizationProven": false,
+    "conservationGuaranteedByML": false,
+    "summary": "Pipeline-validation baseline on the small 8-trajectory sample fixture (tbd-sample-reference-v1). Authoritative physics remains the classical numerical solver; learned models are strictly evaluated as comparative ml-prediction baselines."
+  },
+  "limitations": [
+    "tbd-sample-reference-v1 contains only 8 trajectories (4 completed train, 1 val, 1 test, 1 completed OOD, 1 singularity failure fixture), which is far too small for research-grade generalization claims.",
+    "Train/val/test/OOD trajectories span heterogeneous physical regimes (periodic choreography, central configuration, hierarchical triple, CR3BP, astronomical AU/yr, chaotic scattering); nondimensionalization aligns scales but does not make dynamics identically distributed.",
+    "Ridge and Windowed MLP predict unconstrained state increments and do NOT enforce symplectic structure, energy conservation, or angular-momentum conservation.",
+    "Short-horizon rollout errors (H=3) demonstrate compounding drift even on small horizons; long-horizon chaotic trajectory matching is not scientifically meaningful due to exponential sensitivity.",
+    "Pure NumPy baselines are intentionally lightweight CPU benchmarks (no torch/jax/GPU)."
+  ]
+}
