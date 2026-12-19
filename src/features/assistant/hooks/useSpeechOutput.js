@@ -31,6 +31,10 @@ export function useSpeechOutput() {
   return {
     settings: state.settings,
     ttsState: state.ttsState,
+    ttsProgress: state.ttsProgress || 0,
+    ttsStatusText: state.ttsStatusText || '',
+    activeEngineUsed: state.activeEngineUsed || 'kokoro',
+    activeBackendDevice: state.activeBackendDevice || null,
     speakingMessageId: state.speakingMessageId,
     capabilities: state.capabilities,
     speak,

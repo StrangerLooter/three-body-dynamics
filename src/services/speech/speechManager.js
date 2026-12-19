@@ -1,7 +1,7 @@
 /**
- * Provider-neutral SpeechManager orchestrating lazy TTS playback,
- * voice typing (STT), non-sensitive settings persistence, and privacy controls.
- * Never downloads weights or requests mic permission on initial page load.
+ * Provider-neutral SpeechManager orchestrating lazy Kokoro-82M neural TTS (Web Worker)
+ * with browser speechSynthesis fallback, voice typing (STT), non-sensitive settings
+ * persistence, and privacy controls. Never downloads weights on initial page load.
  */
 
 import {
@@ -18,6 +18,7 @@ import {
 } from './config/speechModels.js';
 import { sanitizeTextForSpeech, chunkTextForSpeech } from './audio/textSanitizer.js';
 import { createSpeechSessionController } from './audio/audioQueue.js';
+import { createKokoroTtsEngine } from './tts/kokoroTtsEngine.js';
 import { createBrowserTtsFallback } from './tts/browserTtsFallback.js';
 import { createWebSpeechFallback } from './stt/webSpeechFallback.js';
 
@@ -27,6 +28,7 @@ const DEFAULT_SETTINGS = {
   voiceId: DEFAULT_VOICE_ID,
   rate: DEFAULT_SPEECH_RATE,
   autoRead: false, // Always OFF by default
+  ttsEngine: 'kokoro', // 'kokoro' (neural local worker) | 'browser'
   ttsModelId: DEFAULT_TTS_MODEL_ID,
   sttModelId: DEFAULT_STT_MODEL_ID,
   sttLang: 'en-IN',
@@ -42,6 +44,7 @@ function loadSettings() {
       voiceId: isValidVoiceId(parsed?.voiceId) ? parsed.voiceId : DEFAULT_VOICE_ID,
       rate: clampSpeechRate(parsed?.rate),
       autoRead: Boolean(parsed?.autoRead),
+      ttsEngine: parsed?.ttsEngine === 'browser' ? 'browser' : 'kokoro',
       ttsModelId: DEFAULT_TTS_MODEL_ID,
       sttModelId: ALLOWED_STT_MODEL_IDS.has(parsed?.sttModelId)
         ? parsed.sttModelId
@@ -69,30 +72,41 @@ export function getSpeechCapabilities() {
   const hasBrowserStt =
     typeof window !== 'undefined' &&
     Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+  const hasWorker = typeof Worker !== 'undefined';
   const hasWebGpu = typeof navigator !== 'undefined' && Boolean(navigator.gpu);
   return {
-    ttsSupported: hasBrowserTts,
+    ttsSupported: hasWorker || hasBrowserTts,
+    neuralTtsSupported: hasWorker,
     sttSupported: hasBrowserStt,
     webGpuAvailable: hasWebGpu,
-    activeTtsBackend: 'browser-tts',
+    activeTtsBackend: hasWorker ? 'kokoro-neural' : 'browser-tts',
     activeSttBackend: hasBrowserStt ? 'browser-stt' : 'none',
     sttMayUseCloud: true,
   };
 }
 
 const sessionCtrl = createSpeechSessionController();
+const kokoroEngine = createKokoroTtsEngine();
 const ttsFallback = createBrowserTtsFallback();
 const sttFallback = createWebSpeechFallback();
 
 let settings = loadSettings();
 let speakingMessageId = null;
-let ttsState = 'idle'; // 'idle' | 'speaking' | 'paused'
+let ttsState = 'idle'; // 'idle' | 'loading' | 'speaking' | 'paused'
+let ttsProgress = 0;
+let ttsStatusText = '';
+let activeEngineUsed = 'kokoro'; // 'kokoro' | 'browser'
+let activeBackendDevice = null;
 const listeners = new Set();
 
 function emit() {
   const snapshot = {
     settings: { ...settings },
     ttsState,
+    ttsProgress,
+    ttsStatusText,
+    activeEngineUsed,
+    activeBackendDevice,
     speakingMessageId,
     capabilities: getSpeechCapabilities(),
   };
@@ -107,6 +121,10 @@ export const speechManager = {
     listener({
       settings: { ...settings },
       ttsState,
+      ttsProgress,
+      ttsStatusText,
+      activeEngineUsed,
+      activeBackendDevice,
       speakingMessageId,
       capabilities: getSpeechCapabilities(),
     });
@@ -127,6 +145,9 @@ export const speechManager = {
     }
     if (typeof patch.autoRead === 'boolean') {
       next.autoRead = patch.autoRead;
+    }
+    if (patch.ttsEngine === 'kokoro' || patch.ttsEngine === 'browser') {
+      next.ttsEngine = patch.ttsEngine;
     }
     if (patch.sttModelId !== undefined && ALLOWED_STT_MODEL_IDS.has(patch.sttModelId)) {
       next.sttModelId = patch.sttModelId;
@@ -150,6 +171,10 @@ export const speechManager = {
   getState() {
     return {
       ttsState,
+      ttsProgress,
+      ttsStatusText,
+      activeEngineUsed,
+      activeBackendDevice,
       speakingMessageId,
       capabilities: getSpeechCapabilities(),
     };
@@ -160,31 +185,114 @@ export const speechManager = {
     const chunks = chunkTextForSpeech(sanitized);
     if (chunks.length === 0) return;
 
+    // Stop any previous playback first
+    kokoroEngine.stop();
+    ttsFallback.stop();
+
     const sessionId = sessionCtrl.nextSession();
+    const targetVoice = isValidVoiceId(voiceId) ? voiceId : settings.voiceId;
+    const targetRate = rate != null ? clampSpeechRate(rate) : settings.rate;
+    const useKokoro = settings.ttsEngine !== 'browser' && kokoroEngine.isSupported();
+
     speakingMessageId = messageId;
-    ttsState = 'speaking';
+    ttsProgress = 0;
+
+    if (!useKokoro) {
+      activeEngineUsed = 'browser';
+      ttsState = 'speaking';
+      ttsStatusText = 'Speaking via browser voice';
+      emit();
+      ttsFallback.speakChunks(chunks, {
+        voiceId: targetVoice,
+        rate: targetRate,
+        isCurrent: () => sessionCtrl.isCurrent(sessionId),
+        onStart: () => {
+          if (!sessionCtrl.isCurrent(sessionId)) return;
+          ttsState = 'speaking';
+          emit();
+        },
+        onEnd: () => {
+          if (!sessionCtrl.isCurrent(sessionId)) return;
+          ttsState = 'idle';
+          ttsStatusText = '';
+          speakingMessageId = null;
+          emit();
+        },
+        onError: () => {
+          if (!sessionCtrl.isCurrent(sessionId)) return;
+          ttsState = 'idle';
+          ttsStatusText = '';
+          speakingMessageId = null;
+          emit();
+        },
+      });
+      return;
+    }
+
+    activeEngineUsed = 'kokoro';
+    ttsState = 'loading';
+    ttsStatusText = kokoroEngine.isReady ? 'Synthesizing neural voice…' : 'Loading Kokoro neural voice…';
     emit();
 
-    ttsFallback.speakChunks(chunks, {
-      voiceId: isValidVoiceId(voiceId) ? voiceId : settings.voiceId,
-      rate: rate != null ? clampSpeechRate(rate) : settings.rate,
+    kokoroEngine.speakChunks(chunks, {
+      voiceId: targetVoice,
+      rate: targetRate,
+      modelId: settings.ttsModelId,
       isCurrent: () => sessionCtrl.isCurrent(sessionId),
-      onStart: () => {
+      onProgress: (pct, _file, device) => {
         if (!sessionCtrl.isCurrent(sessionId)) return;
+        activeBackendDevice = device || activeBackendDevice;
+        ttsProgress = pct;
+        ttsState = 'loading';
+        ttsStatusText =
+          pct > 0 && pct < 100
+            ? `Downloading JARVIS neural voice… ${pct}%`
+            : 'Synthesizing neural voice…';
+        emit();
+      },
+      onStart: (device) => {
+        if (!sessionCtrl.isCurrent(sessionId)) return;
+        activeBackendDevice = device || activeBackendDevice;
+        ttsProgress = 100;
         ttsState = 'speaking';
+        ttsStatusText = `Kokoro-82M (${activeBackendDevice || 'wasm'})`;
         emit();
       },
       onEnd: () => {
         if (!sessionCtrl.isCurrent(sessionId)) return;
         ttsState = 'idle';
+        ttsProgress = 0;
+        ttsStatusText = '';
         speakingMessageId = null;
         emit();
       },
       onError: () => {
         if (!sessionCtrl.isCurrent(sessionId)) return;
-        ttsState = 'idle';
-        speakingMessageId = null;
+        // Graceful fallback to browser TTS if neural worker fails
+        activeEngineUsed = 'browser';
+        ttsState = 'speaking';
+        ttsProgress = 0;
+        ttsStatusText = 'Neural voice unavailable — using browser fallback';
         emit();
+        ttsFallback.speakChunks(chunks, {
+          voiceId: targetVoice,
+          rate: targetRate,
+          isCurrent: () => sessionCtrl.isCurrent(sessionId),
+          onEnd: () => {
+            if (!sessionCtrl.isCurrent(sessionId)) return;
+            ttsState = 'idle';
+            ttsStatusText = '';
+            speakingMessageId = null;
+            emit();
+          },
+          onError: () => {
+            if (!sessionCtrl.isCurrent(sessionId)) return;
+            ttsState = 'idle';
+            ttsStatusText = '';
+            speakingMessageId = null;
+            emit();
+          },
+        });
       },
     });
   },
@@ -195,7 +303,8 @@ export const speechManager = {
 
   pause() {
     if (ttsState === 'speaking') {
-      ttsFallback.pause();
+      if (activeEngineUsed === 'kokoro') kokoroEngine.pause();
+      else ttsFallback.pause();
       ttsState = 'paused';
       emit();
     }
@@ -203,7 +312,8 @@ export const speechManager = {
 
   resume() {
     if (ttsState === 'paused') {
-      ttsFallback.resume();
+      if (activeEngineUsed === 'kokoro') kokoroEngine.resume();
+      else ttsFallback.resume();
       ttsState = 'speaking';
       emit();
     }
@@ -211,14 +321,19 @@ export const speechManager = {
 
   stop() {
     sessionCtrl.invalidate();
+    kokoroEngine.stop();
     ttsFallback.stop();
     ttsState = 'idle';
+    ttsProgress = 0;
+    ttsStatusText = '';
     speakingMessageId = null;
     emit();
   },
 
-  startVoiceInput(callbacks = {}) {
-    this.stop(); // Never play TTS while recording mic
+  startVoiceInput({ preservePlayback = false, ...callbacks } = {}) {
+    if (!preservePlayback) {
+      this.stop(); // Never play TTS while dictating mic unless caller enables full-duplex barge-in
+    }
     return sttFallback.start({
       lang: settings.sttLang || 'en-IN',
       ...callbacks,
@@ -235,6 +350,7 @@ export const speechManager = {
 
   async clearCachedModels() {
     try {
+      kokoroEngine.dispose();
       if (typeof caches !== 'undefined') {
         const keys = await caches.keys();
         const speechCaches = keys.filter((k) => /kokoro|whisper|transformers|onnx/i.test(k));

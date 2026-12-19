@@ -10,6 +10,7 @@ export function VoiceSettings({
   settings,
   capabilities,
   ttsState,
+  ttsStatusText,
   onUpdate,
   onPreview,
   onStop,
@@ -39,6 +40,22 @@ export function VoiceSettings({
         </button>
       </div>
 
+      {/* TTS Engine selector */}
+      <div className="flex items-center justify-between gap-2">
+        <label htmlFor="copilot-tts-engine" className="text-[#8E8E99]">
+          Voice Engine
+        </label>
+        <select
+          id="copilot-tts-engine"
+          value={settings.ttsEngine || 'kokoro'}
+          onChange={(e) => onUpdate({ ttsEngine: e.target.value })}
+          className="bg-[#0C0C0F] border border-[#2C2C38] text-[#EFEFF4] px-1.5 py-0.5 text-[10px] rounded focus:border-[#C7A46A] focus:outline-none"
+        >
+          <option value="kokoro">Kokoro-82M Neural (Local)</option>
+          <option value="browser">Browser Built-in (Instant)</option>
+        </select>
+      </div>
+
       {/* Voice preset selector + preview */}
       <div className="space-y-1">
         <label htmlFor="copilot-voice" className="block text-[#8E8E99]">
@@ -59,12 +76,13 @@ export function VoiceSettings({
           </select>
           <button
             type="button"
-            onClick={() => (ttsState === 'speaking' ? onStop() : onPreview(settings.voiceId))}
+            onClick={() => (ttsState === 'speaking' || ttsState === 'loading' ? onStop() : onPreview(settings.voiceId))}
             className="px-2 py-1 rounded border border-[#2C2C38] bg-[#181822] text-slate-200 hover:border-[#C7A46A]/60 shrink-0"
           >
-            {ttsState === 'speaking' ? 'Stop' : 'Preview'}
+            {ttsState === 'speaking' || ttsState === 'loading' ? 'Stop' : 'Preview'}
           </button>
         </div>
+        {ttsStatusText && <p className="text-[9px] text-cyan-300">{ttsStatusText}</p>}
       </div>
 
       {/* Speech rate */}
@@ -115,8 +133,11 @@ export function VoiceSettings({
       {/* Privacy & Backend Transparency */}
       <div className="rounded border border-white/10 bg-[#0C0C0F] p-2 text-[9px] leading-relaxed text-[#9A9AA6] space-y-1">
         <p>
-          <strong className="text-slate-200">TTS:</strong> Browser-native device synthesis aligned
-          to {settings.voiceId} ({capabilities?.webGpuAvailable ? 'WebGPU available' : 'CPU/fallback'}).
+          <strong className="text-slate-200">TTS:</strong>{' '}
+          {settings.ttsEngine === 'browser'
+            ? 'Browser-native device synthesis'
+            : `Local Kokoro-82M neural worker (${capabilities?.webGpuAvailable ? 'WebGPU/WASM' : 'WASM'}) — downloads ~86 MB once from Hugging Face and caches locally`}
+          .
         </p>
         <p>
           <strong className="text-amber-300">STT Fallback:</strong> Browser SpeechRecognition may
