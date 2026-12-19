@@ -120,7 +120,7 @@ export default function App({ initialEntered = false } = {}) {
     dist: 6.5,
     target: new THREE.Vector3(0, 0, 0),
     desiredTarget: new THREE.Vector3(0, 0, 0),
-    mode: 'free',
+    mode: 'auto',
   });
 
   // UI Telemetry and Panel State
@@ -149,7 +149,7 @@ export default function App({ initialEntered = false } = {}) {
     effectiveQuality: 'balanced',
     tvMode: false,
     workspaceOpen: false,
-    camMode: 'free',
+    camMode: 'auto',
     trailsOn: true,
     showVectors: false,
     showCOM: true,
@@ -448,7 +448,7 @@ export default function App({ initialEntered = false } = {}) {
       chaos: 6.8,
       restricted: 8.0,
     };
-    camStateRef.current.mode = 'free';
+    camStateRef.current.mode = 'auto';
     camStateRef.current.dist = presetDistances[key] || 6.5;
     camStateRef.current.target.set(0, 0, 0);
 
@@ -461,7 +461,7 @@ export default function App({ initialEntered = false } = {}) {
       masses: [...fresh.masses],
       presetKey: key,
       warning: null,
-      camMode: 'free',
+      camMode: 'auto',
       selected: 0,
       chaosOn: false,
       chaosSep: 0,
@@ -484,12 +484,12 @@ export default function App({ initialEntered = false } = {}) {
 
   const resetCamera = () => {
     const cs = camStateRef.current;
-    cs.mode = 'free';
+    cs.mode = 'auto';
     cs.theta = 0.9;
     cs.phi = 1.15;
     cs.dist = 6.5;
     cs.target.set(0, 0, 0);
-    setUi((p) => ({ ...p, camMode: 'free' }));
+    setUi((p) => ({ ...p, camMode: 'auto' }));
   };
 
   const toggleFlag = (key) => {
