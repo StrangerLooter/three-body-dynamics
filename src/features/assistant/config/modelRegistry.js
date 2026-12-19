@@ -3,7 +3,7 @@
  * Server enforces this allowlist; browser uses it for capability-aware UI.
  */
 
-export const DEFAULT_MODEL_ID = 'llama-3.3-70b-versatile';
+export const DEFAULT_MODEL_ID = 'openai/gpt-oss-120b';
 
 export const MODEL_REGISTRY = [
   {
