@@ -1,4 +1,4 @@
-import { MODEL_REGISTRY } from '../../src/features/assistant/config/modelRegistry.js';
+import { MODEL_REGISTRY } from '../src/features/assistant/config/modelRegistry.js';
 
 export default function handler(req, res) {
   if (req.method !== 'GET') {
