@@ -4,13 +4,15 @@
 
 **An interactive 3D computational laboratory for Newtonian three-body simulation, numerical validation, and chaos analysis.**
 
-[Launch Simulator](https://three-body-dynamics.vercel.app/app) · [Landing Page](https://three-body-dynamics.vercel.app/) · [Revised Research Paper (PDF)](research-paper-revision/RESEARCH_PAPER_REVISED.pdf) · [Documentation](docs/)
+[Launch Simulator](https://three-body-dynamics.vercel.app/app) · [Landing Page](https://three-body-dynamics.vercel.app/) · [SSRN Preprint](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7846078) · [Zenodo Archive](https://zenodo.org/records/25444044) · [Research Paper (PDF)](research-paper-revision/THREE_BODY_DYNAMICS_FINAL_RESEARCH_PAPER.pdf) · [Documentation](docs/)
 
 ![React](https://img.shields.io/badge/React-18.3-61DAFB?logo=react&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-5.4-646CFF?logo=vite&logoColor=white)
 ![Three.js](https://img.shields.io/badge/Three.js-0.160-000000?logo=three.js&logoColor=white)
 ![Tests](https://img.shields.io/badge/Node_Tests-25%2F25_passing-10B981)
 ![Python](https://img.shields.io/badge/pytest-15%2F15_passing-10B981)
+[![SSRN](https://img.shields.io/badge/SSRN-7846078-0B69A3)](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7846078)
+[![Zenodo](https://img.shields.io/badge/Zenodo-25444044-0F4C81)](https://zenodo.org/records/25444044)
 
 </div>
 
@@ -73,7 +75,7 @@ $$\ddot{\mathbf{r}}_i = G \sum_{j \ne i} m_j \frac{\mathbf{r}_j - \mathbf{r}_i}{
 - **Figure-Eight ($T = 6.32591398$, $N=1200$):** `RK4` matches `DOP853` to **`7.32e-9`**, `Yoshida4` to **`3.11e-8`**.
 - **Lagrange Equal-Mass Triangle:** Rigid rotation closes to **`3.19e-13`**, yet is **linearly unstable** under Gascheau's criterion ($K = 1/3 > 1/27$, distinct from restricted Trojan $\mu_{\text{Routh}} \approx 0.03852$).
 
-See [research-paper-revision/RESEARCH_PAPER_REVISED.pdf](research-paper-revision/RESEARCH_PAPER_REVISED.pdf) and [EXPERIMENT_RESULTS/results_xxii.json](research-paper-revision/EXPERIMENT_RESULTS/results_xxii.json) for full data.
+See [research-paper-revision/THREE_BODY_DYNAMICS_FINAL_RESEARCH_PAPER.pdf](research-paper-revision/THREE_BODY_DYNAMICS_FINAL_RESEARCH_PAPER.pdf) ([SSRN](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7846078) · [Zenodo](https://zenodo.org/records/25444044)) and [EXPERIMENT_RESULTS/results_xxii.json](research-paper-revision/EXPERIMENT_RESULTS/results_xxii.json) for full data.
 
 ---
 
@@ -121,7 +123,7 @@ The simulator runs completely without an API key. For the optional AI Copilot, c
 
 | Topic | Link |
 | :--- | :--- |
-| Revised Research Paper (Typst Vector PDF) | [research-paper-revision/RESEARCH_PAPER_REVISED.pdf](research-paper-revision/RESEARCH_PAPER_REVISED.pdf) |
+| Research Paper (Typst Vector PDF) | [THREE_BODY_DYNAMICS_FINAL_RESEARCH_PAPER.pdf](research-paper-revision/THREE_BODY_DYNAMICS_FINAL_RESEARCH_PAPER.pdf) · [SSRN Preprint](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7846078) · [Zenodo Record](https://zenodo.org/records/25444044) |
 | Research Monograph & Multi-Format Exports | [publication/](publication/) |
 | Scientific Validation & Accuracy Reports | [docs/SCIENTIFIC_VALIDATION_REPORT.md](docs/SCIENTIFIC_VALIDATION_REPORT.md) · [docs/INTEGRATOR_ACCURACY_REPORT.md](docs/INTEGRATOR_ACCURACY_REPORT.md) |
 | Conservation, CR3BP & Ephemeris Provenance | [docs/CONSERVATION_LAWS.md](docs/CONSERVATION_LAWS.md) · [docs/CR3BP_MODEL_AND_ASSUMPTIONS.md](docs/CR3BP_MODEL_AND_ASSUMPTIONS.md) · [docs/EPHEMERIS_PROVENANCE.md](docs/EPHEMERIS_PROVENANCE.md) |
@@ -144,11 +146,14 @@ The simulator runs completely without an API key. For the optional AI Copilot, c
 ## License, Citation & Contact
 
 - **License:** No formal `LICENSE` file is currently present in the repository root. All rights reserved by the owner unless otherwise specified; do not redistribute as OSI open source without an explicit license.
-- **Suggested citation (academic draft, no DOI assigned):**
+- **Suggested citation:**
   ```text
-  Vishwakarma, R. (2026). Three-Body Dynamics: An Interactive Computational Framework for
-  Newtonian Three-Body Simulation, Independent Verification, and Analysis.
-  B.Sc. Physics Major Project (Supervisor: Dr. Benoy Kumar Sinha), IEHE Bhopal.
-  https://github.com/StrangerLooter/three-body-dynamics
+  Vishwakarma, R. (2026). An Interactive Computational Framework for Numerical Simulation,
+  Independent Verification, and Analysis of Newtonian Three-Body Dynamics.
+  SSRN: https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7846078
+  Zenodo: https://zenodo.org/records/25444044
+  ORCID: https://orcid.org/0009-0002-8666-0722
+  B.Sc. Physics Major Project (Academic Supervision: Dr. Benoy Kumar Sinha), IEHE Bhopal.
+  GitHub: https://github.com/StrangerLooter/three-body-dynamics
   ```
 - **Issues & feedback:** [GitHub Issues](https://github.com/StrangerLooter/three-body-dynamics/issues)
