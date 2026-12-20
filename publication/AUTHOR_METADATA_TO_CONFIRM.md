@@ -10,8 +10,8 @@
 | Primary Author | **Ram Vishwakarma** (`src/config/creatorProfile.js`) | Confirm legal name format for publication. |
 | Role | Project Creator & Lead Developer | Confirm CRediT roles (Conceptualization, Software, Investigation, Visualization, Writing). |
 | Affiliation | B.Sc. Physics Student, Institute for Excellence in Higher Education (IEHE), Bhopal, Madhya Pradesh, India | Confirm official institutional affiliation wording and year/program status. |
-| Corresponding Email | *[NOT PRESENT IN REPOSITORY]* | Provide approved academic/contact email. |
-| ORCID iD | *[NOT PRESENT IN REPOSITORY]* | Provide ORCID iD if available. |
+| Corresponding Email | `rv324102@gmail.com`, `ramv324527@gmail.com` | Provided by owner (Dec 20, 2026). Confirm which address to designate as primary on SSRN/journals. |
+| ORCID iD | `https://orcid.org/0009-0002-8666-0722` | Verified and added as clickable link in `RESEARCH_PAPER_REVISED.typ` & final PDF. |
 | Academic Supervisor | **Dr. Benoy Kumar Sinha**, Professor, Department of Physics & Electronics, IEHE Bhopal | Confirm whether Dr. Sinha should be listed in **Acknowledgements only** or as a **co-author** (requires explicit written permission). |
 
 ## 2. Repository, Code Availability & Licensing

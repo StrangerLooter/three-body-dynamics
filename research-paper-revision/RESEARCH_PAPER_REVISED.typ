@@ -79,6 +79,10 @@
   #text(size: 9.1pt)[
     *Ram Vishwakarma* (Project Creator & Lead Developer) \
     B.Sc. Physics Student, Institute for Excellence in Higher Education (IEHE), Bhopal, Madhya Pradesh, India \
+    #text(size: 8.1pt, fill: rgb("#0b69a3"))[
+      ORCID: #link("https://orcid.org/0009-0002-8666-0722")[`https://orcid.org/0009-0002-8666-0722`] \
+      Correspondence: #link("mailto:rv324102@gmail.com")[rv324102\@gmail.com] #h(6pt) | #h(6pt) #link("mailto:ramv324527@gmail.com")[ramv324527\@gmail.com]
+    ] \
     #text(style: "italic", size: 8.2pt, fill: rgb("#486581"))[
       Academic Supervision: Dr. Benoy Kumar Sinha, Professor, Department of Physics & Electronics, IEHE Bhopal (acknowledgement vs. co-authorship pending confirmation)
     ] \
