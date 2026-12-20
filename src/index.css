@@ -2,15 +2,18 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Design Tokens & Core Utilities */
+/* Design Tokens & Core Utilities — NASA-Inspired Mission Control Experiment (XXIV) */
 :root {
-  --bg-space: #02040a;
-  --surface-panel: rgba(6, 13, 26, 0.88);
-  --accent-cyan: #22d3ee;
-  --accent-violet: #b98cff;
-  --accent-amber: #fbbf24;
-  --accent-red: #f87171;
-  --focus-ring: 0 0 0 2px rgba(34, 211, 238, 0.8);
+  --bg-space: #05080f;
+  --surface-panel: rgba(11, 16, 25, 0.94);
+  --surface-elevated: rgba(15, 23, 36, 0.96);
+  --border-hairline: rgba(148, 163, 184, 0.16);
+  --accent-cyan: #38bdf8;
+  --accent-nominal: #10b981;
+  --accent-violet: #a78bfa;
+  --accent-amber: #f59e0b;
+  --accent-red: #ef4444;
+  --focus-ring: 0 0 0 2px rgba(56, 189, 248, 0.75);
 
   /* Responsive layout & safe-area tokens */
   --app-height: 100vh;

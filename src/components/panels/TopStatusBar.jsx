@@ -33,43 +33,61 @@ export function TopStatusBar({
     CAMERA_MODES.find((m) => m.key === camMode)?.label || camMode.toUpperCase();
 
   return (
-    <div data-agent-id="top-status-bar" className="absolute top-0 left-0 right-0 flex items-center justify-between pt-[calc(0.5rem+var(--safe-top))] pb-2 pl-[calc(0.75rem+var(--safe-left)+var(--overscan))] pr-[calc(0.75rem+var(--safe-right)+var(--overscan))] bg-black/50 backdrop-blur-md border-b border-white/10 text-xs text-slate-300 z-30 font-mono select-none">
+    <div data-agent-id="top-status-bar" className="absolute top-0 left-0 right-0 flex items-center justify-between pt-[calc(0.45rem+var(--safe-top))] pb-2 pl-[calc(0.75rem+var(--safe-left)+var(--overscan))] pr-[calc(0.75rem+var(--safe-right)+var(--overscan))] bg-[#080d16]/95 backdrop-blur-sm border-b border-slate-400/15 text-xs text-slate-300 z-30 font-mono select-none">
       {/* Title & Status Indicator */}
-      <div className="flex items-center gap-2 sm:gap-4 min-w-0">
-        <span className="tracking-[0.12em] sm:tracking-[0.25em] text-slate-100 font-semibold truncate">
+      <div className="flex items-center gap-2 sm:gap-3.5 min-w-0">
+        <span className="tracking-[0.10em] sm:tracking-[0.20em] text-slate-100 font-semibold truncate text-[11px] sm:text-xs">
           <span className="sm:hidden">THREE-BODY</span>
           <span className="hidden sm:inline">THREE-BODY DYNAMICS</span>
         </span>
-        <span className="flex items-center gap-1.5 text-[11px]">
+        <span
+          className={`flex items-center gap-1.5 px-2 py-0.5 rounded-sm border text-[10px] tracking-wider ${
+            running
+              ? 'border-emerald-400/35 bg-emerald-500/10 text-emerald-300'
+              : 'border-slate-500/30 bg-slate-800/40 text-slate-300'
+          }`}
+        >
           <span
-            className={`w-2 h-2 rounded-full ${
-              running ? 'bg-cyan-400 animate-pulse shadow-[0_0_8px_#22d3ee]' : 'bg-slate-500'
+            aria-hidden="true"
+            className={`w-1.5 h-1.5 rounded-full ${
+              running ? 'bg-emerald-400 motion-safe:animate-pulse' : 'bg-slate-400'
             }`}
           />
-          <span className={running ? 'text-cyan-300 font-medium' : 'text-slate-400'}>
+          <span className="font-medium">
             {running ? 'RUNNING' : 'PAUSED'}
           </span>
         </span>
         {showLagrange && (
-          <span className="hidden sm:inline-block px-1.5 py-0.2 border border-sky-400/40 bg-sky-950/40 text-sky-300 text-[9px] font-semibold tracking-wider rounded-xs">
-            L₁-L₅ ACTIVE
+          <span className="hidden sm:inline-block px-1.5 py-0.5 border border-sky-400/30 bg-sky-950/40 text-sky-300 text-[9px] font-medium tracking-wider rounded-sm">
+            L₁–L₅
           </span>
         )}
       </div>
 
-      {/* Telemetry info & Action Buttons */}
-      <div className="hidden md:flex items-center gap-5 text-slate-400 text-[11px]">
-        <span>
-          T = <span className="text-slate-200 tabular-nums">{simTime.toFixed(3)}s</span>
-        </span>
-        <span>
-          FPS <span className="text-slate-200 tabular-nums">{fps}</span>
-        </span>
-        <span>
-          DT <span className="text-slate-200 tabular-nums">{dt.toExponential(1)}</span>
-        </span>
-        <span className="text-cyan-300/90 font-medium">{integrator.toUpperCase()}</span>
-        <span className="text-violet-300/90 font-medium">{currentCamLabel}</span>
+      {/* Scientific Telemetry Strip & Action Buttons */}
+      <div className="hidden md:flex items-center gap-3.5 text-slate-400 text-[10px]">
+        <div className="flex items-center gap-2.5 px-2.5 py-0.5 rounded-sm border border-slate-400/15 bg-[#0b1019]/80">
+          <span title="Elapsed physical simulation time">
+            T<sub className="text-[8px] text-slate-500">sim</sub> <span className="text-slate-100 tabular-nums font-medium">{simTime.toFixed(3)}s</span>
+          </span>
+          <span className="text-slate-700">|</span>
+          <span title="Active gravitational bodies">
+            N <span className="text-slate-100 tabular-nums font-medium">3</span>
+          </span>
+          <span className="text-slate-700">|</span>
+          <span title="Active numerical integrator" className="text-sky-300 font-semibold">
+            {integrator.toUpperCase()}
+          </span>
+          <span className="text-slate-700">|</span>
+          <span title="Integration timestep">
+            Δt <span className="text-slate-100 tabular-nums">{dt.toExponential(1)}</span>
+          </span>
+          <span className="text-slate-700">|</span>
+          <span title="Browser WebGL render frame rate (distinct from physics integration rate)">
+            RENDER <span className="text-slate-100 tabular-nums">{fps}</span> FPS
+          </span>
+        </div>
+        <span className="text-slate-400 font-medium tracking-wider hidden lg:inline">{currentCamLabel}</span>
 
         {!demoMode ? (
           <button
