@@ -1,0 +1,240 @@
+{
+  "suiteId": "TBD-XXII-INDEPENDENT-VALIDATION",
+  "executedDate": "2026-12-20",
+  "environment": {
+    "python": "3.13.15",
+    "numpy": "2.5.3",
+    "scipy": "1.18.1",
+    "platform": "Windows-11-10.0.26300-SP0"
+  },
+  "independentSolver": "scipy.integrate.solve_ivp (method=DOP853, rtol=1e-13, atol=1e-14)",
+  "reboundExecuted": false,
+  "reboundNote": "REBOUND not installed in runtime environment.",
+  "eccentricKepler": {
+    "eccentricity": 0.5,
+    "period": 6.283185307179586,
+    "scipyDop853MaxPosError": 4.507954757804266e-12,
+    "scipyDop853Nfev": 1307,
+    "convergence": {
+      "euler": {
+        "expectedOrder": 1,
+        "dts": [
+          0.06283185307179587,
+          0.031415926535897934,
+          0.015707963267948967,
+          0.007853981633974483
+        ],
+        "N_steps": [
+          100,
+          200,
+          400,
+          800
+        ],
+        "finalPosErrors": [
+          4.605455691368741,
+          3.2247340430293403,
+          2.1834277112278113,
+          1.3994954557155048
+        ],
+        "maxRelEnergyErrors": [
+          0.7381561300398378,
+          0.40137140361342977,
+          0.2157675054336842,
+          0.11564543567065627
+        ],
+        "maxAngMomErrors": [
+          0.05926294028449225,
+          0.031522793124070775,
+          0.01713235309209482,
+          0.00958107917951559
+        ],
+        "observedOrders": [
+          0.5141637317698778,
+          0.5625854132350581,
+          0.6416879649010822
+        ]
+      },
+      "verlet": {
+        "expectedOrder": 2,
+        "dts": [
+          0.06283185307179587,
+          0.031415926535897934,
+          0.015707963267948967,
+          0.007853981633974483
+        ],
+        "N_steps": [
+          100,
+          200,
+          400,
+          800
+        ],
+        "finalPosErrors": [
+          0.18048675804015962,
+          0.04450276695364755,
+          0.011074704171054908,
+          0.002765310748723447
+        ],
+        "maxRelEnergyErrors": [
+          0.010844448638135823,
+          0.0026893784296728716,
+          0.0006710003546379625,
+          0.00016766633838938275
+        ],
+        "maxAngMomErrors": [
+          1.1102230246251565e-16,
+          1.942890293094024e-16,
+          5.273559366969494e-16,
+          3.885780586188048e-16
+        ],
+        "observedOrders": [
+          2.019926049932845,
+          2.0066268764044453,
+          2.001754645901573
+        ]
+      },
+      "rk4": {
+        "expectedOrder": 4,
+        "dts": [
+          0.06283185307179587,
+          0.031415926535897934,
+          0.015707963267948967,
+          0.007853981633974483
+        ],
+        "N_steps": [
+          100,
+          200,
+          400,
+          800
+        ],
+        "finalPosErrors": [
+          0.0005457290294031314,
+          2.5973556470141624e-05,
+          1.3769341732694603e-06,
+          7.850227042114379e-08
+        ],
+        "maxRelEnergyErrors": [
+          3.355594680032324e-05,
+          1.5992275048670728e-06,
+          8.486309943656063e-08,
+          4.8411692432637185e-09
+        ],
+        "maxAngMomErrors": [
+          9.91430975483265e-07,
+          3.105238885470207e-08,
+          9.7104538299142e-10,
+          3.035063866896337e-11
+        ],
+        "observedOrders": [
+          4.393069312243122,
+          4.237512075142476,
+          4.132581400514986
+        ]
+      },
+      "yoshida4": {
+        "expectedOrder": 4,
+        "dts": [
+          0.06283185307179587,
+          0.031415926535897934,
+          0.015707963267948967,
+          0.007853981633974483
+        ],
+        "N_steps": [
+          100,
+          200,
+          400,
+          800
+        ],
+        "finalPosErrors": [
+          0.002505059699642487,
+          0.0001619494159633011,
+          1.0209081221639176e-05,
+          6.394433807711218e-07
+        ],
+        "maxRelEnergyErrors": [
+          0.00014275126065255156,
+          9.237032245867912e-06,
+          5.824140835164469e-07,
+          3.648126978283982e-08
+        ],
+        "maxAngMomErrors": [
+          1.3877787807814457e-16,
+          4.440892098500626e-16,
+          3.0531133177191805e-16,
+          8.881784197001252e-16
+        ],
+        "observedOrders": [
+          3.9512298151197,
+          3.9876183252437065,
+          3.996892602809648
+        ]
+      }
+    }
+  },
+  "figureEightCrossValidation": {
+    "period": 6.32591398,
+    "initialEnergy": -1.2871419917663258,
+    "initialAngMomNorm": 0.0,
+    "initialLinMomNorm": 0.0,
+    "scipyDop853": {
+      "nfev": 2951,
+      "onePeriodPosRecurrence": 5.025030044093205e-08,
+      "maxRelEnergyError": 1.4059548532447697e-12
+    },
+    "methodsVsSciPy": {
+      "verlet": {
+        "dt": 0.005271594983333333,
+        "maxPosDiffVsSciPy": 0.00025236831746140644,
+        "finalPosDiffVsSciPy": 7.82047098191109e-05,
+        "onePeriodPosRecurrence": 7.824848815234265e-05,
+        "maxRelEnergyError": 1.638289338336276e-05
+      },
+      "rk4": {
+        "dt": 0.005271594983333333,
+        "maxPosDiffVsSciPy": 7.3172788345613015e-09,
+        "finalPosDiffVsSciPy": 4.340156029865825e-09,
+        "onePeriodPosRecurrence": 4.6149401295672346e-08,
+        "maxRelEnergyError": 1.0831131169801817e-10
+      },
+      "yoshida4": {
+        "dt": 0.005271594983333333,
+        "maxPosDiffVsSciPy": 3.108586793328126e-08,
+        "finalPosDiffVsSciPy": 1.7691086067258605e-08,
+        "onePeriodPosRecurrence": 6.755391897754526e-08,
+        "maxRelEnergyError": 1.5027197391467905e-09
+      }
+    }
+  },
+  "lagrangeAndSoftening": {
+    "lagrangeEqualMass": {
+      "period": 3.6275987284684357,
+      "onePeriodRecurrenceSciPy": 3.1929280247294247e-13,
+      "gascheauParameter": 0.3333333333333333,
+      "gascheauCriticalThreshold": 0.037037037037037035,
+      "linearlyStableEqualMass": false,
+      "routhRestrictedThreshold": 0.03852089650455137
+    },
+    "softeningSensitivityFigureEight": {
+      "0.001": {
+        "eps2": 1e-06,
+        "maxPosShiftFromUnsoftened": 3.2237614761003114e-05,
+        "finalPosShiftFromUnsoftened": 2.1746764146994868e-05
+      },
+      "0.01": {
+        "eps2": 0.0001,
+        "maxPosShiftFromUnsoftened": 0.0032228384671064603,
+        "finalPosShiftFromUnsoftened": 0.0021680656063530587
+      },
+      "0.05": {
+        "eps2": 0.0025000000000000005,
+        "maxPosShiftFromUnsoftened": 0.08007332642992632,
+        "finalPosShiftFromUnsoftened": 0.05021252071757945
+      },
+      "0.15": {
+        "eps2": 0.0225,
+        "maxPosShiftFromUnsoftened": 0.7142484860894951,
+        "finalPosShiftFromUnsoftened": 0.2499214862876762
+      }
+    }
+  },
+  "runtimeSeconds": 6.54
+}
