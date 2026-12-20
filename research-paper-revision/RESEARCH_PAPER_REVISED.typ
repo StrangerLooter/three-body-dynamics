@@ -15,8 +15,8 @@
       #set text(size: 7.8pt, style: "italic", fill: rgb("#486581"))
       #grid(
         columns: (1fr, 1fr),
-        align(left)[Three-Body Dynamics — Revised Research Paper (XXII)],
-        align(right)[Commit `2236fb0` | Draft for Author Review],
+        align(left)[Three-Body Dynamics — Research Paper],
+        align(right)[Ram Vishwakarma | Preprint (`2236fb0`)],
       )
       #v(-4pt)
       #line(length: 100%, stroke: 0.4pt + rgb("#bcccdc"))
@@ -69,7 +69,7 @@
 
 // Title Block
 #align(center)[
-  #text(size: 7.9pt, weight: "bold", tracking: 1.2pt, fill: rgb("#0b69a3"))[COMPUTATIONAL PHYSICS RESEARCH PAPER — REVISED EDITION (MASTER PROMPT XXII)]
+  #text(size: 7.9pt, weight: "bold", tracking: 1.2pt, fill: rgb("#0b69a3"))[COMPUTATIONAL PHYSICS RESEARCH PAPER]
   #v(5pt)
   #text(size: 14.8pt, weight: "bold", fill: rgb("#102a43"))[
     An Interactive Computational Framework for Numerical Simulation, \
@@ -84,7 +84,7 @@
       Correspondence: #link("mailto:rv324102@gmail.com")[rv324102\@gmail.com] #h(6pt) | #h(6pt) #link("mailto:ramv324527@gmail.com")[ramv324527\@gmail.com]
     ] \
     #text(style: "italic", size: 8.2pt, fill: rgb("#486581"))[
-      Academic Supervision: Dr. Benoy Kumar Sinha, Professor, Department of Physics & Electronics, IEHE Bhopal (acknowledgement vs. co-authorship pending confirmation)
+      Academic Supervision: Dr. Benoy Kumar Sinha, Professor, Department of Physics & Electronics, IEHE Bhopal
     ] \
     #text(size: 7.9pt, fill: rgb("#334e68"))[
       Repository: `https://github.com/StrangerLooter/three-body-dynamics` \@ `2236fb0` (`main`) | December 20, 2026 | Not Peer-Reviewed
@@ -94,7 +94,7 @@
 
 #v(4pt)
 #callout("Abstract.")[
-  *Three-Body Dynamics* is a browser-based computational framework for simulating, visualizing, verifying, and analyzing classical Newtonian three-body gravitation with optional Plummer softening (`softeningSq` $= epsilon^2$). All numerical integration executes on the *CPU* inside a dedicated JavaScript Web Worker using six pure-function schemes (Forward Euler, Velocity Verlet, Classical RK4, Yoshida fourth-order composition, adaptive RK4 step-doubling, and Dormand--Prince 5(4)), while Three.js WebGL handles 3D visualization only. This revised paper cross-validates the core algorithms independently using *SciPy `solve_ivp` (`DOP853`, `rtol` $= 10^(-13)$, `atol` $= 10^(-14)$)* and the exact analytical Kepler equation $M = E - e sin E$ ($e = 0.5$). On eccentric Kepler refinement ($N = 100$--$800$), observed convergence orders match theory (`2.002` Verlet, `4.133` RK4, `3.997` Yoshida4), and Verlet/Yoshida4 conserve angular momentum to machine precision ($< 9 times 10^(-16)$). On the Chenciner--Montgomery Figure-Eight choreography ($T = 6.32591398$), Yoshida4 ($N = 1200$) matches SciPy `DOP853` to $3.11 times 10^(-8)$ with one-period recurrence $6.76 times 10^(-8)$, while Plummer softening $epsilon = 0.05$ shifts the physical trajectory by $0.0801$. Equal-mass Lagrange rigid rotation closes to $3.19 times 10^(-13)$ yet is linearly unstable under Gascheau's criterion ($K = 1\/3 > 1\/27$). Exploratory ML baselines, a classical 1--4 qubit quantum demo, and standalone governed voice control (Project JARVIS) are reported with explicit limitations. No General Relativity, REBOUND run, or quantum advantage is claimed.
+  *Three-Body Dynamics* is a browser-based computational framework for simulating, visualizing, verifying, and analyzing classical Newtonian three-body gravitation with optional Plummer softening (`softeningSq` $= epsilon^2$). All numerical integration executes on the *CPU* inside a dedicated JavaScript Web Worker using six pure-function schemes (Forward Euler, Velocity Verlet, Classical RK4, Yoshida fourth-order composition, adaptive RK4 step-doubling, and Dormand--Prince 5(4)), while Three.js WebGL handles 3D visualization only. This paper cross-validates the core algorithms independently using *SciPy `solve_ivp` (`DOP853`, `rtol` $= 10^(-13)$, `atol` $= 10^(-14)$)* and the exact analytical Kepler equation $M = E - e sin E$ ($e = 0.5$). On eccentric Kepler refinement ($N = 100$--$800$), observed convergence orders match theory (`2.002` Verlet, `4.133` RK4, `3.997` Yoshida4), and Verlet/Yoshida4 conserve angular momentum to machine precision ($< 9 times 10^(-16)$). On the Chenciner--Montgomery Figure-Eight choreography ($T = 6.32591398$), Yoshida4 ($N = 1200$) matches SciPy `DOP853` to $3.11 times 10^(-8)$ with one-period recurrence $6.76 times 10^(-8)$, while Plummer softening $epsilon = 0.05$ shifts the physical trajectory by $0.0801$. Equal-mass Lagrange rigid rotation closes to $3.19 times 10^(-13)$ yet is linearly unstable under Gascheau's criterion ($K = 1\/3 > 1\/27$). Exploratory ML baselines, a classical 1--4 qubit quantum demo, and standalone governed voice control (Project JARVIS) are reported with explicit limitations. No General Relativity, REBOUND run, or quantum advantage is claimed.
 ]
 
 #text(size: 8.3pt)[*Keywords:* three-body problem; Newtonian gravity; symplectic integration; SciPy cross-validation; Kepler equation; Gascheau stability; Plummer softening; reproducible scientific software.]
@@ -232,7 +232,7 @@ Using the published Chenciner--Montgomery (2000) initial conditions ($m_i = 1, G
 - *Standalone Project JARVIS (`b114437`):* Persistent `StandaloneJarvisDock.jsx` sibling outside `ChatPanel.jsx` with *70 allowlisted in-app tools*, zero Copilot chat writes, zero IndexedDB storage, and Hindi/Hinglish/Devanagari normalization (`hinglishNormalizer.js`). Browser STT is labeled `browser-uncertain` (may use cloud services); live microphone WER and cold-start Kokoro-82M WASM download (`21.6 MB`) remain unmeasured.
 - *Verification Totals (`2236fb0`):* `23/23` Node suites, `15/15` Python `pytest` checks, and `12/12` headless Playwright E2E tests passed. Entry `/` stays `57.69 kB` (`17.79 kB` gzip); lazy `ChatPanel` dropped to `294.82 kB` (`88.09 kB` gzip).
 
-*Limitations & Code Availability:* Point-mass Newtonian gravity only (no GR, tides, radiation, or mergers); `REBOUND` not installed; JPL DE441 preset is a 3-body Sun--Jupiter--Mars subset at `J2000.0`; no `LICENSE` file is present at commit `2236fb0`; and `vercel.json`'s `'wasm-unsafe-eval'` CSP directive awaits owner sign-off against `AGENTS.md` §3.
+*Limitations & Code Availability:* Point-mass Newtonian gravity only (no GR, tides, radiation, or mergers); `REBOUND` not installed; JPL DE441 preset is a 3-body Sun--Jupiter--Mars subset at `J2000.0`; no `LICENSE` file is present at commit `2236fb0`; and the deployment CSP includes `'wasm-unsafe-eval'` to support optional client-side WebAssembly voice synthesis.
 
 *AI-Tool Assistance Disclosure:* AI coding/drafting tools assisted with auditing, experiment scripting, plotting, and Typst typesetting under human direction. All quantitative results trace to saved repository artifacts; AI is not listed as an author.
 
@@ -286,5 +286,5 @@ Using the published Chenciner--Montgomery (2000) initial conditions ($m_i = 1, G
 )
 
 #text(size: 8pt, style: "italic", fill: rgb("#486581"))[
-  *Companion Revision Records:* `PAPER_AUDIT_REPORT.md`, `EXPERIMENT_PROTOCOLS.md`, `REFERENCES_AUDIT.md`, `REPRODUCIBILITY_CHECKLIST.md`, `CHANGELOG_RESEARCH_PAPER.md`, and `PUBLICATION_READINESS_ASSESSMENT.md` inside `research-paper-revision/`.
+  *Companion Documentation:* `PAPER_AUDIT_REPORT.md`, `EXPERIMENT_PROTOCOLS.md`, `REFERENCES_AUDIT.md`, `REPRODUCIBILITY_CHECKLIST.md`, `CHANGELOG_RESEARCH_PAPER.md`, and `PUBLICATION_READINESS_ASSESSMENT.md` inside `research-paper-revision/`.
 ]

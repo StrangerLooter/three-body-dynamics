@@ -16,14 +16,11 @@ Exploratory modules are strictly scoped and honestly benchmarked: a deterministi
 
 | Field | Value |
 |---|---|
-| Edition | Second Edition (v2) — Computer Modern LaTeX Equations + Expanded V&V & Work–Precision |
-| Author | **Ram Vishwakarma**, B.Sc. Physics Student, IEHE Bhopal (`src/config/creatorProfile.js`) |
-| Academic Supervision | **Dr. Benoy Kumar Sinha**, Professor, Department of Physics & Electronics, IEHE Bhopal |
-| Repository Snapshot | `https://github.com/StrangerLooter/three-body-dynamics` @ `1a7caff` (`main`) |
-| Snapshot Date | December 20, 2026 |
-| Live URL | `https://three-body-dynamics.vercel.app/` (interactive simulator at `/app`) |
-| License Status | No `LICENSE` file present at commit `1a7caff` (do not claim OSI open-source status) |
-| Document Status | Draft Technical Monograph — Prepared for Human Author Review (Not Peer-Reviewed) |
+| Title | A Reproducible Web-Based Three-Body Dynamics Laboratory: Newtonian Simulation, Numerical Validation, and Chaos Analysis |
+| Author | **Ram Vishwakarma** — ORCID: [0009-0002-8666-0722](https://orcid.org/0009-0002-8666-0722) |
+| Affiliation | Institute for Excellence in Higher Education (IEHE), Bhopal, Madhya Pradesh, India (*B.Sc. Physics Student*) |
+| Code Availability | `https://github.com/StrangerLooter/three-body-dynamics` (live demo: `https://three-body-dynamics.vercel.app/`) |
+| License Status | No `LICENSE` file present at release snapshot (do not claim OSI open-source status) |
 
 > **AI-Tool Assistance Disclosure:** AI coding and drafting assistants were used under human direction to audit repository files, script reproducible Matplotlib plots, and format this manuscript and its companion LaTeX/KaTeX/PDF editions. All physical equations, numerical results, source citations, and claims remain strictly bounded by repository evidence at commit `1a7caff` and require final human verification and sign-off before scholarly dissemination. No AI system is listed as an author.
 

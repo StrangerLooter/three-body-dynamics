@@ -1,9 +1,20 @@
 # Publication Readiness & Limitations Report
 
 **Project:** Three-Body Dynamics  
-**Repository Snapshot:** `https://github.com/StrangerLooter/three-body-dynamics` @ `1a7caff` (`main`)  
+**Repository Snapshot:** `https://github.com/StrangerLooter/three-body-dynamics` @ `964a16e` (`main`)  
 **Date:** 2026-12-20  
-**Status:** Draft ready for human author review — **NOT submitted to any platform or journal**
+**Status:** Internal readiness report — **NOT submitted or peer-reviewed**
+
+## Cover-Page Cleanup Applied
+Removed from the public-facing Monograph cover across `.typ`, `build_pdfs_v2.py`, `.md`, and `.tex`:
+- `Draft for Human Author Review` / `Snapshot Date` / `Document Status`
+- Large `Integrity Notice` callout box (scientific limitations remain in the body Limitations & AI Disclosure sections)
+- `Email / ORCID: To be confirmed` placeholder → replaced with clickable **ORCID: `0009-0002-8666-0722`** (`https://orcid.org/0009-0002-8666-0722`)
+- `Supervisor acknowledgement vs. co-authorship pending explicit confirmation` parenthetical
+- `Project Creator & Lead Developer` byline role label
+- Hardcoded commit SHA (`1a7caff`) & build-engine label (`Native Typst 0.15 Vector Edition`)
+
+**Still awaiting owner confirmation (internal only):** primary email selection (`rv324102@gmail.com` vs. `ramv324527@gmail.com`), Dr. Benoy Kumar Sinha acknowledgement wording vs. co-authorship, funding/COI declarations, `LICENSE` file decision, and target venue.
 
 ## 1. Deliverables Produced
 

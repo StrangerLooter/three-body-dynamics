@@ -1,8 +1,7 @@
-// Three-Body Dynamics — Technical Research Monograph (Native Typst 0.15 Vector Edition)
-// Snapshot commit: 1a7caff (main) + Master Prompt XXI standalone JARVIS update
+// Three-Body Dynamics — Technical Research Monograph (Publication Front-Matter Edition)
 
 #set document(
-  title: "A Reproducible Web-Based Three-Body Dynamics Laboratory: Technical Research Monograph (Typst Edition)",
+  title: "A Reproducible Web-Based Three-Body Dynamics Laboratory",
   author: "Ram Vishwakarma",
 )
 
@@ -16,7 +15,7 @@
       #if calc.odd(p) [
         #grid(columns: (1fr, 1fr), align(left)[#p], align(right)[Three-Body Dynamics — Research Monograph])
       ] else [
-        #grid(columns: (1fr, 1fr), align(left)[Technical Research Monograph (Typst v0.15)], align(right)[#p])
+        #grid(columns: (1fr, 1fr), align(left)[Technical Research Monograph], align(right)[#p])
       ]
       #v(-4pt)
       #line(length: 100%, stroke: 0.4pt + rgb("#bcccdc"))
@@ -28,7 +27,7 @@
       #set text(size: 8pt, fill: rgb("#486581"))
       #line(length: 100%, stroke: 0.4pt + rgb("#bcccdc"))
       #v(2pt)
-      #align(center)[Page #counter(page).display("1 of 1", both: true) | Commit `1a7caff` + XXI]
+      #align(center)[Page #counter(page).display("1 of 1", both: true)]
     ]
   },
 )
@@ -72,44 +71,37 @@
   #body
 ]
 
-// Cover Page
-#v(2.6cm)
+// Cover Page — Clean Scholarly Title Page
+#v(4.2cm)
 #align(center)[
-  #text(size: 9.5pt, weight: "bold", tracking: 1.5pt, fill: rgb("#0b69a3"))[TECHNICAL RESEARCH MONOGRAPH — NATIVE TYPST 0.15 VECTOR EDITION]
-  #v(0.5cm)
-  #line(length: 62%, stroke: 1.4pt + rgb("#0b69a3"))
+  #text(size: 9.5pt, weight: "bold", tracking: 1.8pt, fill: rgb("#0b69a3"))[TECHNICAL RESEARCH MONOGRAPH]
   #v(0.6cm)
-  #text(size: 20pt, weight: "bold", fill: rgb("#102a43"))[
+  #line(length: 58%, stroke: 1.4pt + rgb("#0b69a3"))
+  #v(0.8cm)
+  #text(size: 21pt, weight: "bold", fill: rgb("#102a43"))[
     A Reproducible Web-Based \
     Three-Body Dynamics Laboratory
   ]
-  #v(0.35cm)
+  #v(0.45cm)
   #text(size: 12.5pt, style: "italic", fill: rgb("#334e68"))[
-    Newtonian Simulation, Numerical Validation, Chaos Analysis, \
-    and Governed Standalone AI/Voice Interaction
+    Newtonian Simulation, Numerical Validation, and Chaos Analysis
   ]
-  #v(0.6cm)
-  #line(length: 62%, stroke: 0.9pt + rgb("#bcccdc"))
-  #v(1.2cm)
-  #text(size: 11.5pt, weight: "bold")[Ram Vishwakarma] \
-  Project Creator & Lead Developer \
-  B.Sc. Physics Student, Institute for Excellence in Higher Education (IEHE), Bhopal \
-  #text(style: "italic", size: 9pt, fill: rgb("#486581"))[Email / ORCID: To be confirmed in `AUTHOR_METADATA_TO_CONFIRM.md`]
   #v(0.8cm)
-  #text(size: 10.5pt, weight: "bold")[Academic Supervision] \
-  Dr. Benoy Kumar Sinha, Professor, Department of Physics & Electronics \
-  Institute for Excellence in Higher Education (IEHE), Bhopal, Madhya Pradesh, India \
-  #text(style: "italic", size: 9pt, fill: rgb("#486581"))[(Supervisor acknowledgement vs. co-authorship pending explicit confirmation)]
-  #v(1.6cm)
-  #text(size: 9pt, fill: rgb("#334e68"))[
-    Repository: `https://github.com/StrangerLooter/three-body-dynamics` \
-    Live URL: `https://three-body-dynamics.vercel.app/` \
-    Snapshot Commit: `1a7caff` (`main`) + Master Prompt XXI Standalone JARVIS | December 20, 2026
+  #line(length: 58%, stroke: 0.8pt + rgb("#bcccdc"))
+  #v(1.8cm)
+  #text(size: 12.5pt, weight: "bold", fill: rgb("#102a43"))[Ram Vishwakarma] \
+  #v(4pt)
+  #text(size: 9.5pt, fill: rgb("#0b69a3"))[
+    ORCID: #link("https://orcid.org/0009-0002-8666-0722")[0009-0002-8666-0722]
+  ] \
+  #v(6pt)
+  #text(size: 10pt, fill: rgb("#334e68"))[
+    Institute for Excellence in Higher Education (IEHE), Bhopal, Madhya Pradesh, India
+  ] \
+  #v(2pt)
+  #text(size: 9pt, style: "italic", fill: rgb("#486581"))[
+    B.Sc. Physics Student
   ]
-]
-#v(1.2cm)
-#keybox("Integrity Notice")[
-  This monograph documents only implemented code, verified mathematical formulations, and executed benchmark outputs. It does *not* claim peer review, novel solutions to the classical three-body problem, General Relativity, gravitational waves, full Solar System ephemeris fidelity, quantum hardware execution, quantum advantage, or unmeasured live-microphone audio latency.
 ]
 
 #pagebreak()

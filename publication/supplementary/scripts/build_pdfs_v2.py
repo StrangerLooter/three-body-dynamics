@@ -436,7 +436,7 @@ def make_hf(short_title: str, skip_first: bool = True):
             canvas.setFont(BODY_ITAL, 7.8)
             canvas.setFillColor(SLATE)
             canvas.drawString(MARGIN_L, PAGE_H - 1.1 * cm, short_title)
-            canvas.drawRightString(PAGE_W - MARGIN_R, PAGE_H - 1.1 * cm, "v2 | Commit 1a7caff | Draft for Author Review")
+            canvas.drawRightString(PAGE_W - MARGIN_R, PAGE_H - 1.1 * cm, "Technical Research Monograph")
             canvas.setStrokeColor(BORDER)
             canvas.setLineWidth(0.4)
             canvas.line(MARGIN_L, PAGE_H - 1.25 * cm, PAGE_W - MARGIN_R, PAGE_H - 1.25 * cm)
@@ -448,44 +448,28 @@ def make_hf(short_title: str, skip_first: bool = True):
 
 def monograph_title_page(styles):
     return [
-        Spacer(1, 3.2 * cm),
-        Paragraph("TECHNICAL RESEARCH MONOGRAPH — SECOND EDITION (v2)", styles["meta"]),
-        Spacer(1, 0.55 * cm),
-        HRFlowable(width="62%", thickness=1.5, color=ACCENT, hAlign="CENTER", spaceAfter=18),
+        Spacer(1, 4.6 * cm),
+        Paragraph("TECHNICAL RESEARCH MONOGRAPH", styles["meta"]),
+        Spacer(1, 0.6 * cm),
+        HRFlowable(width="58%", thickness=1.5, color=ACCENT, hAlign="CENTER", spaceAfter=22),
         Paragraph(
-            "A Reproducible Web-Based Three-Body Dynamics Laboratory:<br/>"
-            "Newtonian Simulation, Numerical Validation, Chaos Analysis,<br/>"
-            "and Governed AI-Assisted Scientific Interaction",
+            "A Reproducible Web-Based<br/>Three-Body Dynamics Laboratory",
             styles["title"],
         ),
         Spacer(1, 0.45 * cm),
         Paragraph(
-            "Computer Modern LaTeX Equations &bull; Expanded Derivations &bull; 10 Reproducible Figures<br/>"
-            "Snapshot Commit 1a7caff (main)",
+            "Newtonian Simulation, Numerical Validation, and Chaos Analysis",
             styles["subtitle"],
         ),
-        HRFlowable(width="62%", thickness=1.0, color=BORDER, hAlign="CENTER", spaceAfter=24),
+        HRFlowable(width="58%", thickness=0.9, color=BORDER, hAlign="CENTER", spaceAfter=40),
         Paragraph("<b>Ram Vishwakarma</b>", styles["meta"]),
-        Paragraph("Project Creator &amp; Lead Developer", styles["meta"]),
-        Paragraph("B.Sc. Physics Student, Institute for Excellence in Higher Education (IEHE), Bhopal", styles["meta"]),
-        Paragraph("Email / ORCID: <i>[To be confirmed — see AUTHOR_METADATA_TO_CONFIRM.md]</i>", styles["meta"]),
-        Spacer(1, 0.9 * cm),
-        Paragraph("<b>Academic Supervision</b>", styles["meta"]),
-        Paragraph("Dr. Benoy Kumar Sinha, Professor, Department of Physics &amp; Electronics", styles["meta"]),
-        Paragraph("Institute for Excellence in Higher Education (IEHE), Bhopal, Madhya Pradesh, India", styles["meta"]),
-        Paragraph("<i>(Supervisor acknowledgement vs. co-authorship pending explicit confirmation)</i>", styles["meta"]),
-        Spacer(1, 1.6 * cm),
-        Paragraph("Repository: https://github.com/StrangerLooter/three-body-dynamics", styles["meta"]),
-        Paragraph("Live Deployment: https://three-body-dynamics.vercel.app/", styles["meta"]),
-        Paragraph("Snapshot Date: December 20, 2026 &nbsp;|&nbsp; Status: Draft for Human Author Review", styles["meta"]),
-        Spacer(1, 1.3 * cm),
-        make_callout(
-            "<b>Integrity Notice:</b> This monograph reports only implemented code, verified mathematical formulations, "
-            "and executed benchmark outputs from commit 1a7caff. It does not claim peer review, novel solutions to the "
-            "three-body problem, General Relativity, gravitational waves, full Solar System ephemeris fidelity, "
-            "quantum hardware execution, or quantum advantage.",
-            styles,
+        Paragraph(
+            'ORCID: <a href="https://orcid.org/0009-0002-8666-0722" color="#0B69A3">0009-0002-8666-0722</a>',
+            styles["meta"],
         ),
+        Spacer(1, 0.4 * cm),
+        Paragraph("Institute for Excellence in Higher Education (IEHE), Bhopal, Madhya Pradesh, India", styles["meta"]),
+        Paragraph("<i>B.Sc. Physics Student</i>", styles["meta"]),
         PageBreak(),
     ]
 
