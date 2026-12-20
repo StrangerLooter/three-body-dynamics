@@ -6,7 +6,7 @@ import {
   toJacobiCoordinates,
   computeTangentLyapunov,
   verifyCentralConfiguration,
-  runBatchSweep,
+  runBatchSweepAsync,
   batchSweepToCSV,
   runIntegratorComparison,
   validationReportToMarkdown,
@@ -42,11 +42,21 @@ export function AnalysisDrawer({
   const fileInputRef = React.useRef(null);
   const [linkCopied, setLinkCopied] = useState(false);
   const [mleResult, setMleResult] = useState(null);
+  const [mleError, setMleError] = useState(null);
   const [sweepResult, setSweepResult] = useState(null);
+  const [sweepError, setSweepError] = useState(null);
+  const [sweepRunning, setSweepRunning] = useState(false);
+  const [sweepProgress, setSweepProgress] = useState({ completedRuns: 0, totalRuns: 0 });
+  const sweepAbortRef = React.useRef(null);
   const [sweepSeed, setSweepSeed] = useState(1337);
   const [sweepRuns, setSweepRuns] = useState(8);
   const [valScenario, setValScenario] = useState('circularKepler');
   const [valReport, setValReport] = useState(null);
+  const [valError, setValError] = useState(null);
+
+  React.useEffect(() => () => {
+    sweepAbortRef.current?.abort?.();
+  }, []);
   const H = history || {};
   let series = [];
   let note = '';
@@ -218,14 +228,20 @@ export function AnalysisDrawer({
                 <button
                   type="button"
                   onClick={() => {
-                    const rep = runIntegratorComparison({
-                      scenarioKey: valScenario,
-                      customState: simState?.state,
-                      customMasses: simState?.masses,
-                      G: simState?.G,
-                      softeningSq: simState?.softeningSq ?? SOFTENING_SQ,
-                    });
-                    setValReport(rep);
+                    try {
+                      setValError(null);
+                      const rep = runIntegratorComparison({
+                        scenarioKey: valScenario,
+                        customState: simState?.state,
+                        customMasses: simState?.masses,
+                        G: simState?.G,
+                        softeningSq: simState?.softeningSq ?? SOFTENING_SQ,
+                      });
+                      setValReport(rep);
+                    } catch (err) {
+                      setValReport(null);
+                      setValError(err?.message || 'Validation benchmark failed.');
+                    }
                   }}
                   className="px-2.5 py-0.5 border border-cyan-400/60 bg-cyan-400/15 text-cyan-200 hover:bg-cyan-400/25 text-[10px]"
                 >
@@ -242,6 +258,11 @@ export function AnalysisDrawer({
                 )}
               </div>
             </div>
+            {valError && (
+              <div role="alert" className="px-2 py-1 border border-red-400/50 bg-red-950/30 text-red-200 text-[10px]">
+                {valError}
+              </div>
+            )}
             {valReport ? (
               <div className="overflow-x-auto border border-white/10 bg-black/50">
                 <table className="w-full text-left border-collapse text-[10px] tabular-nums">
@@ -283,15 +304,19 @@ export function AnalysisDrawer({
             <div className="bg-black/40 border border-white/10 p-2 space-y-1">
               <div className="text-[10px] text-cyan-300 font-semibold tracking-wider">JACOBI &amp; CENTRAL CONFIG</div>
               {simState?.state?.pos?.length === 3 ? (() => {
-                const jac = toJacobiCoordinates(simState.state, simState.masses);
-                const cc = verifyCentralConfiguration(simState.state.pos, simState.masses, simState.G, simState.softeningSq ?? SOFTENING_SQ);
-                return (
-                  <div className="space-y-0.5 text-slate-300 tabular-nums">
-                    <div>|ρ₁| = {vLen(jac.rho1).toFixed(4)} | |ρ₂| = {vLen(jac.rho2).toFixed(4)}</div>
-                    <div>|v_ρ₁| = {vLen(jac.v1).toFixed(4)} | |v_ρ₂| = {vLen(jac.v2).toFixed(4)}</div>
-                    <div>Central Config: <span className={cc.isCentral ? 'text-emerald-300' : 'text-slate-400'}>{cc.isCentral ? 'YES' : 'NO'}</span> (res={cc.residual.toExponential(2)})</div>
-                  </div>
-                );
+                try {
+                  const jac = toJacobiCoordinates(simState.state, simState.masses);
+                  const cc = verifyCentralConfiguration(simState.state.pos, simState.masses, simState.G, simState.softeningSq ?? SOFTENING_SQ);
+                  return (
+                    <div className="space-y-0.5 text-slate-300 tabular-nums">
+                      <div>|ρ₁| = {vLen(jac.rho1).toFixed(4)} | |ρ₂| = {vLen(jac.rho2).toFixed(4)}</div>
+                      <div>|v_ρ₁| = {vLen(jac.v1).toFixed(4)} | |v_ρ₂| = {vLen(jac.v2).toFixed(4)}</div>
+                      <div>Central Config: <span className={cc.isCentral ? 'text-emerald-300' : 'text-slate-400'}>{cc.isCentral ? 'YES' : 'NO'}</span> (res={Number.isFinite(cc.residual) ? cc.residual.toExponential(2) : 'N/A'})</div>
+                    </div>
+                  );
+                } catch (err) {
+                  return <div className="text-red-300 text-[10px]" role="alert">{err?.message || 'Central configuration check failed.'}</div>;
+                }
               })() : <div className="text-slate-500">Requires 3-body state.</div>}
             </div>
 
@@ -303,23 +328,31 @@ export function AnalysisDrawer({
                   type="button"
                   onClick={() => {
                     if (!simState?.state) return;
-                    const res = computeTangentLyapunov(simState.state, simState.masses, {
-                      G: simState.G,
-                      dt: 0.01,
-                      steps: 200,
-                      softeningSq: simState.softeningSq ?? SOFTENING_SQ,
-                    });
-                    setMleResult(res);
+                    try {
+                      setMleError(null);
+                      const res = computeTangentLyapunov(simState.state, simState.masses, {
+                        G: simState.G,
+                        dt: 0.01,
+                        steps: 200,
+                        softeningSq: simState.softeningSq ?? SOFTENING_SQ,
+                      });
+                      setMleResult(res);
+                    } catch (err) {
+                      setMleResult(null);
+                      setMleError(err?.message || 'Variational MLE calculation failed.');
+                    }
                   }}
                   className="px-2 py-0.5 border border-violet-400/50 text-violet-200 hover:bg-violet-400/15 text-[10px]"
                 >
                   Compute (T=2.0)
                 </button>
               </div>
-              {mleResult ? (
+              {mleError ? (
+                <div role="alert" className="text-red-300 text-[10px]">{mleError}</div>
+              ) : mleResult ? (
                 <div className="space-y-0.5 text-slate-300 tabular-nums">
-                  <div>Tangent λ_FT = <span className="text-amber-300">{mleResult.mle.toFixed(5)}</span></div>
-                  <div>Final ||δz|| = {mleResult.finalNorm.toExponential(3)}</div>
+                  <div>Tangent λ_FT = <span className="text-amber-300">{Number.isFinite(mleResult.mle) ? mleResult.mle.toFixed(5) : 'N/A'}</span></div>
+                  <div>Final ||δz|| = {Number.isFinite(mleResult.finalNorm) ? mleResult.finalNorm.toExponential(3) : 'N/A'}</div>
                 </div>
               ) : (
                 <div className="text-slate-500 text-[10px]">Integrates 18D+18D variational tangent map.</div>
@@ -345,30 +378,67 @@ export function AnalysisDrawer({
                     min="2"
                     max="32"
                     value={sweepRuns}
-                    onChange={(e) => setSweepRuns(parseInt(e.target.value, 10) || 8)}
+                    onChange={(e) => {
+                      const raw = parseInt(e.target.value, 10);
+                      setSweepRuns(Number.isFinite(raw) ? Math.max(1, Math.min(32, raw)) : 8);
+                    }}
                     className="w-10 bg-black border border-white/20 px-1 py-0.5 text-[10px] text-slate-200"
                     title="Runs (2-32)"
                   />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!simState?.state) return;
-                      const sw = runBatchSweep({
-                        baseState: simState.state,
-                        masses: simState.masses,
-                        G: simState.G,
-                        softeningSq: simState.softeningSq ?? SOFTENING_SQ,
-                        integrator: simState.integrator,
-                        runs: sweepRuns,
-                        seed: sweepSeed,
-                      });
-                      setSweepResult(sw);
-                    }}
-                    className="px-2 py-0.5 border border-amber-400/50 text-amber-200 hover:bg-amber-400/15 text-[10px]"
-                  >
-                    Run
-                  </button>
-                  {sweepResult && (
+                  {!sweepRunning ? (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!simState?.state) return;
+                        sweepAbortRef.current?.abort?.();
+                        const ctrl = new AbortController();
+                        sweepAbortRef.current = ctrl;
+                        const clampedRuns = Math.max(1, Math.min(32, parseInt(sweepRuns, 10) || 8));
+                        const safeSeed = Number.isInteger(sweepSeed) ? sweepSeed : 1337;
+                        setSweepError(null);
+                        setSweepRunning(true);
+                        setSweepProgress({ completedRuns: 0, totalRuns: clampedRuns });
+                        try {
+                          const sw = await runBatchSweepAsync({
+                            baseState: simState.state,
+                            masses: simState.masses,
+                            G: simState.G,
+                            softeningSq: simState.softeningSq ?? SOFTENING_SQ,
+                            integrator: ['euler', 'verlet', 'rk4', 'yoshida4'].includes(simState.integrator)
+                              ? simState.integrator
+                              : 'yoshida4',
+                            runs: clampedRuns,
+                            seed: safeSeed,
+                            signal: ctrl.signal,
+                            onProgress: (p) => setSweepProgress(p),
+                          });
+                          if (!ctrl.signal.aborted || sw?.cancelled) {
+                            setSweepResult(sw);
+                          }
+                        } catch (err) {
+                          setSweepResult(null);
+                          setSweepError(err?.message || 'Batch sweep failed.');
+                        } finally {
+                          if (sweepAbortRef.current === ctrl) {
+                            sweepAbortRef.current = null;
+                            setSweepRunning(false);
+                          }
+                        }
+                      }}
+                      className="px-2 py-0.5 border border-amber-400/50 text-amber-200 hover:bg-amber-400/15 text-[10px]"
+                    >
+                      Run
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => sweepAbortRef.current?.abort?.()}
+                      className="px-2 py-0.5 border border-red-400/60 text-red-200 hover:bg-red-500/20 text-[10px]"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                  {sweepResult && !sweepRunning && (
                     <button
                       type="button"
                       onClick={() => downloadTextFile(batchSweepToCSV(sweepResult), `batch-sweep-${sweepResult.seed}.csv`, 'text/csv')}
@@ -379,10 +449,23 @@ export function AnalysisDrawer({
                   )}
                 </div>
               </div>
-              {sweepResult ? (
+              {sweepError ? (
+                <div role="alert" className="text-red-300 text-[10px]">{sweepError}</div>
+              ) : sweepRunning ? (
+                <div className="text-cyan-300 text-[10px] tabular-nums">
+                  Running sweep… {sweepProgress.completedRuns}/{sweepProgress.totalRuns}
+                </div>
+              ) : sweepResult ? (
                 <div className="space-y-0.5 text-slate-300 tabular-nums text-[10px]">
-                  <div>Runs: {sweepResult.runs.length} ({sweepResult.integrator.toUpperCase()}) | Max |ΔE/E₀| = {sweepResult.summary.maxDrift.toExponential(2)}</div>
-                  <div>Mean divergence: {sweepResult.summary.meanDivergence.toExponential(3)}</div>
+                  <div>
+                    Runs: {sweepResult.summary.completedCount}/{sweepResult.summary.totalRuns} ok ({sweepResult.integrator.toUpperCase()})
+                    {sweepResult.cancelled ? ' [CANCELLED]' : ''}
+                    {sweepResult.summary.failedCount > 0 ? ` • ${sweepResult.summary.failedCount} failed` : ''}
+                  </div>
+                  <div>
+                    Max |ΔE/E₀| = {Number.isFinite(sweepResult.summary.maxDrift) ? sweepResult.summary.maxDrift.toExponential(2) : 'N/A'}
+                    {' | '}Mean div = {Number.isFinite(sweepResult.summary.meanDivergence) ? sweepResult.summary.meanDivergence.toExponential(3) : 'N/A'}
+                  </div>
                 </div>
               ) : (
                 <div className="text-slate-500 text-[10px]">Seeded perturbation ensemble (δ = 1e-4, T = 2.0).</div>
