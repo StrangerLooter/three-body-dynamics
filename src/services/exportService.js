@@ -52,6 +52,41 @@ export function buildExportJSON(H = {}) {
  * Versioned reproducible experiment export envelope (contains initial conditions,
  * numerical config, baselines, chaos parameters, and sampled history).
  */
+/**
+ * Build a minimal, serializable simulation replay configuration (Master Prompt XXIII — Release A).
+ * Explicitly records softeningSq = eps^2, units, frame, integrator, tolerances, and provenance.
+ * Note: Numerical agreement across browsers/CPUs is expected; cross-platform bitwise identity is not guaranteed.
+ */
+export function buildReplayConfig(sim, meta = {}) {
+  const softeningSq = Number.isFinite(sim?.softeningSq) ? sim.softeningSq : 1e-4;
+  return {
+    schemaVersion: EXPERIMENT_SCHEMA_VERSION,
+    replayPolicy: 'numerical_agreement_not_guaranteed_bitwise_cross_platform',
+    appVersion: meta.appVersion || '1.0.0',
+    commitSha: meta.commitSha || null,
+    presetKey: sim?.presetKey || 'custom',
+    provenance: sim?.provenance || (sim?.presetKey === 'solarSystemJPL' ? 'NASA/JPL Horizons DE441 J2000.0 (3-body subset)' : 'Internal benchmark / user configuration'),
+    units: sim?.units || 'Normalized (G = 1)',
+    frame: sim?.frame || 'Barycentric',
+    G: sim?.G ?? 1,
+    softeningConvention: 'plummer_epsilon_squared',
+    softeningSq,
+    softeningLength: Math.sqrt(Math.max(0, softeningSq)),
+    masses: [...(sim?.masses || [])],
+    initialState: sim?.initialState ? JSON.parse(JSON.stringify(sim.initialState)) : null,
+    integrator: sim?.integrator || 'rk4',
+    dt: sim?.dt ?? 0.006,
+    adaptiveOn: Boolean(sim?.adaptiveOn),
+    adaptiveMethod: sim?.adaptiveMethod || 'dopri45',
+    dtMin: sim?.dtMin ?? 0.0005,
+    dtMax: sim?.dtMax ?? 0.02,
+    tolerance: sim?.tolerance ?? 1e-6,
+    seed: sim?.seed ?? 1337,
+    duration: meta.duration ?? sim?.simTime ?? null,
+    samplingCadenceSec: meta.samplingCadenceSec ?? 0.1,
+  };
+}
+
 export function buildExperimentJSON(sim, H = {}, meta = {}) {
   const historyRows = JSON.parse(buildExportJSON(H));
   const envelope = {
