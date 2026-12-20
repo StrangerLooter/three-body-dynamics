@@ -7,8 +7,6 @@ import { useSpeechOutput } from '../../features/assistant/hooks/useSpeechOutput.
 import { useVoiceInput } from '../../features/assistant/hooks/useVoiceInput.js';
 import { VoiceSettings } from '../../features/assistant/components/VoiceSettings.jsx';
 import { VoiceInputButton } from '../../features/assistant/components/VoiceInputButton.jsx';
-import { useAgentControl } from '../../features/agent-control/hooks/useAgentControl.js';
-import { VoiceControlPanel } from '../../features/agent-control/components/VoiceControlPanel.jsx';
 
 const STARTER_PROMPTS = [
   { label: 'Explain Current Orbit', text: 'Explain what is currently happening in this simulation — orbital configuration, invariants, and stability.' },
@@ -19,7 +17,6 @@ const STARTER_PROMPTS = [
 
 export function ChatPanel({
   assistant,
-  agentAdapter,
   onClose,
   onOpenApiKeyModal,
   telemetry,
@@ -70,7 +67,6 @@ export function ChatPanel({
   const [isWide, setIsWide] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [jarvisOpen, setJarvisOpen] = useState(false);
   const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
   const [editingMsgId, setEditingMsgId] = useState(null);
@@ -87,17 +83,6 @@ export function ChatPanel({
   const lastAutoReadIdRef = useRef(null);
 
   const speech = useSpeechOutput();
-  const agent = useAgentControl({
-    adapter: agentAdapter,
-    onFallbackToLlm: (text) => sendMessage(text),
-    onTranscriptTurn: (userText, source, replyText) => {
-      appendLocalTurn?.(
-        userText,
-        replyText,
-        source === 'workflow' ? 'jarvis-workflow' : 'jarvis-voice'
-      );
-    },
-  });
   const voiceInput = useVoiceInput({
     onTranscript: (text) => {
       setInput((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text));
@@ -152,15 +137,6 @@ export function ChatPanel({
     e?.preventDefault?.();
     const text = input.trim();
     if (!text || loading) return;
-    if (agentAdapter) {
-      setInput('');
-      const res = await agent.submitCommand(text, { source: 'text', speak: Boolean(agent.voiceState?.active) });
-      if (res && res.status !== 'delegated_llm' && res.status !== 'empty') {
-        appendLocalTurn?.(text, res.summary || 'Done.', 'jarvis-control');
-      }
-      setTimeout(() => inputRef.current?.focus(), 0);
-      return;
-    }
     sendMessage();
     setTimeout(() => inputRef.current?.focus(), 0);
   };
@@ -236,19 +212,6 @@ export function ChatPanel({
         <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
-            onClick={() => { setJarvisOpen((v) => !v); }}
-            title="Toggle Project JARVIS Voice Control Engine"
-            aria-label="Toggle JARVIS voice control"
-            aria-pressed={jarvisOpen}
-            className={`px-2 py-1 text-[10px] rounded border font-mono transition-colors ${jarvisOpen || agent.voiceState?.active
-              ? 'border-cyan-400/70 text-cyan-200 bg-cyan-500/15'
-              : 'border-[#2A2A34] text-[#B8B8C4] hover:text-white hover:border-cyan-400/50'
-              }`}
-          >
-            JARVIS
-          </button>
-          <button
-            type="button"
             onClick={() => newChat(temporaryChat)}
             title="New Chat"
             aria-label="New chat"
@@ -299,24 +262,6 @@ export function ChatPanel({
           </button>
         </div>
       </div>
-
-      {/* Project JARVIS Voice Control Engine Drawer (shows automatically when confirmation or voice is active) */}
-      {(jarvisOpen || agent.voiceState?.active || agent.status?.pendingConfirmation) && (
-        <VoiceControlPanel
-          status={agent.status}
-          voiceState={agent.voiceState}
-          onStartVoice={agent.startVoice}
-          onStopVoice={agent.stopVoice}
-          onToggleMute={agent.toggleMute}
-          onToggleContinuous={agent.toggleContinuous}
-          onBargeIn={agent.bargeIn}
-          onSetMode={agent.setMode}
-          onConfirm={agent.confirmPending}
-          onDeny={agent.denyPending}
-          onUndo={agent.undo}
-          onRunWorkflow={agent.runWorkflow}
-        />
-      )}
 
       {/* Collapsible Settings Popover */}
       {settingsOpen && (
