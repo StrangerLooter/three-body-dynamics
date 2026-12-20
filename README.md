@@ -1,270 +1,154 @@
-# Three-Body Dynamics 🌌
+<div align="center">
 
-**An interactive 3D numerical simulation & chaos laboratory for the classical Three-Body Problem**
+# Three-Body Dynamics
 
-Created & Developed by **Ram Vishwakarma** (B.Sc. Physics Student, IEHE Bhopal)  
-Academic Supervision: **Dr. Benoy Kumar Sinha** (Professor, Department of Physics & Electronics, IEHE Bhopal)  
-*Institute for Excellence in Higher Education (IEHE), Bhopal — Major Physics Project*
+**An interactive 3D computational laboratory for Newtonian three-body simulation, numerical validation, and chaos analysis.**
 
-🌐 **Landing Page:** [https://three-body-dynamics.vercel.app/](https://three-body-dynamics.vercel.app/)  
-🚀 **3D Simulator:** [https://three-body-dynamics.vercel.app/app](https://three-body-dynamics.vercel.app/app)  
-📁 **GitHub Repository:** [https://github.com/StrangerLooter/three-body-dynamics](https://github.com/StrangerLooter/three-body-dynamics)
+[Launch Simulator](https://three-body-dynamics.vercel.app/app) · [Landing Page](https://three-body-dynamics.vercel.app/) · [Revised Research Paper (PDF)](research-paper-revision/RESEARCH_PAPER_REVISED.pdf) · [Documentation](docs/)
 
----
+![React](https://img.shields.io/badge/React-18.3-61DAFB?logo=react&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-5.4-646CFF?logo=vite&logoColor=white)
+![Three.js](https://img.shields.io/badge/Three.js-0.160-000000?logo=three.js&logoColor=white)
+![Tests](https://img.shields.io/badge/Node_Tests-25%2F25_passing-10B981)
+![Python](https://img.shields.io/badge/pytest-15%2F15_passing-10B981)
 
-## 🌌 Overview
-
-**Three-Body Dynamics** is a real-time, interactive 3D numerical simulator and astrophysics laboratory exploring Henri Poincaré's celebrated non-linear three-body problem. Powered by Three.js/WebGL for 3D rendering and JavaScript CPU numerical integration (Runge-Kutta 4th Order, Symplectic Velocity Verlet, and Euler), the simulator combines celestial visualization, Newtonian scalar-potential relief (SpaceGrid), Lagrange CR3BP estimates ($L_1–L_5$), live Benettin finite-time chaos divergence estimation, Web Audio telemetry sonification, and an optional BYOK Groq-powered AI physics tutor.
-
-Designed for physics students, educators, and astronomy enthusiasts, the simulation enables deep mathematical exploration of orbital resonances, deterministic chaos, and conservation laws in an intuitive, observatory-grade interface.
+</div>
 
 ---
 
-## 🚀 Key Features
+Created & developed by **Ram Vishwakarma** (B.Sc. Physics Student, IEHE Bhopal)  
+Academic supervision: **Dr. Benoy Kumar Sinha** (Professor, Department of Physics & Electronics, IEHE Bhopal)  
+*Institute for Excellence in Higher Education (IEHE), Bhopal — Major Project in Physics*
 
-| Domain | Detailed Description |
-|---|---|
-| **Illustrative 3D Models** | Optimized 3D GLB celestial skins (**Sun**, **Jupiter**, **Mars**) with Fresnel atmospheric glow shaders and a deep-space starfield (visual scale only, not physical radii). |
-| **High-Contrast Celestial Models** | Swapped dark-space planetary bodies with a radiant, banded gas giant (**Jupiter** at $R = 0.17$), ensuring vibrant visibility against the deep cosmos without lighting occlusion. |
-| **Trajectory Trails** | Real-time continuous 3D historical path tracking with independent color coding (Sun: Solar Amber `#ffbe40`, Jupiter: Banded Ochre `#e2b078`, Mars: Coral-Red `#ff5733`), smooth tail-to-head gradient, and zero-jump memory management. |
-| **Ultra-Fast 3D Asset Loading** | All GLB models compressed by **~94%** down to a total payload of **~2.18 MB** across all bodies, loaded via parallel browser preloading and cached permanently with immutable HTTP headers. |
-| **Close-Approach HUD** | Real-time close-approach alerts with screen-space occlusion avoidance and draggable positioning (point-mass pass-through; no physical collision model). |
-| **Physics Engine** | 4th-Order Runge-Kutta (RK4), symplectic Velocity Verlet, and Euler integrators with step-doubling adaptive time-stepping, pairwise symmetric force evaluation, and Plummer singularity softening. |
-| **Lagrange Equilibrium** | Instantaneous CR3BP rotating-frame solver using bracketed bisection for $L_1, L_2, L_3$ and Gascheau mass-ratio stability classification for $L_4, L_5$. |
-| **Potential Relief (SpaceGrid)** | Indexed triangulated mesh mapping Newtonian scalar potential $\Phi_\epsilon(\vec{r})$ via a bounded $\tanh$ relief scale (not literal spacetime curvature). |
-| **Chaos Lab** | Real-time twin system perturbation ($A/B$) with synchronized integration steps and live Benettin finite-time Lyapunov divergence estimation. |
-| **Gravitational Field** | RK4-integrated field lines, softened vector fields, marching-squares potential contours, and RK4-integrated massless test particles. |
-| **Orbital Sonification** | Procedural Web Audio API telemetry sonification on close approach and ambient cosmic drone. |
-| **Phase Space Analysis** | 2D $(x, v_x)$ state-space trajectories, energy/momentum conservation charts, CSV export, and versioned reproducible experiment JSON export/import. |
-| **AI Physics Tutor & Copilot** | Optional BYOK Groq-powered assistant featuring **KaTeX LaTeX math typesetting**, Markdown tables, simulation control via chat, and physics quizzes. |
-| **Orbit Presets & Ephemeris** | Includes **Solar System (JPL J2000.0)** (DE441 Sun–Jupiter–Mars snapshot), **Normalized Planetary Analogue**, **Figure-8**, **Lagrange Equilateral Triangle**, Hierarchical Triple, Equal-Mass Chaos, and Restricted 3-Body regimes. |
-| **Camera & Control** | 9 camera modes (Free Orbit, Follow Body 1–3, Follow COM, Orthographic Top/Front/Side, Auto Orbit), full hotkey suite. |
+> **Scope note:** *Three-Body Dynamics* is an interactive Newtonian point-mass simulation and numerical validation environment—not a general analytical solution to the three-body problem, not a General Relativity solver, and not a full Solar System ephemeris. All ODE integration executes on the **CPU** inside a Web Worker; Three.js WebGL handles **3D rendering only**.
 
 ---
 
-## 🔬 Mathematical & Physical Foundations
+## Visual Verification Gallery
 
-### 1. Newton's Law of Mutual Gravitation (Pairwise Symmetric)
-The gravitational acceleration experienced by body $i$ due to all bodies $j \neq i$:
-$$\vec{a}_i = G \sum_{j \neq i} \frac{m_j (\vec{r}_j - \vec{r}_i)}{(|\vec{r}_j - \vec{r}_i|^2 + \epsilon^2)^{3/2}}$$
-
-To optimize computational throughput, the simulation implements Newton's Third Law ($\vec{F}_{ij} = -\vec{F}_{ji}$), reducing pairwise distance calculations from $N(N-1)$ to $\frac{N(N-1)}{2}$ (3 pairs instead of 6 evaluations per step).
-
-*Where $\epsilon = 0.01$ ($\epsilon^2 = 10^{-4}$) is the Plummer softening length preventing numerical singularities during close encounters in general presets; idealized mathematical reference presets (`Figure-8`, `Lagrange Triangle`) run with $\epsilon^2 = 0$.*
-
-### 2. Numerical Integration Schemes
-
-#### A. 4th-Order Runge-Kutta (RK4)
-RK4 computes four intermediate slopes per time step to deliver a local truncation error of $\mathcal{O}(\Delta t^5)$ and global error of $\mathcal{O}(\Delta t^4)$:
-$$\begin{aligned}
-\vec{k}_1 &= f(t_n, \vec{y}_n) \\
-\vec{k}_2 &= f\left(t_n + \frac{\Delta t}{2}, \vec{y}_n + \frac{\Delta t}{2}\vec{k}_1\right) \\
-\vec{k}_3 &= f\left(t_n + \frac{\Delta t}{2}, \vec{y}_n + \frac{\Delta t}{2}\vec{k}_2\right) \\
-\vec{k}_4 &= f(t_n + \Delta t, \vec{y}_n + \Delta t\,\vec{k}_3) \\
-\vec{y}_{n+1} &= \vec{y}_n + \frac{\Delta t}{6} (\vec{k}_1 + 2\vec{k}_2 + 2\vec{k}_3 + \vec{k}_4)
-\end{aligned}$$
-
-#### B. Symplectic Velocity Verlet
-Essential for long-term orbital simulations because it is time-reversible and preserves phase-space volume (symplectic property):
-$$\begin{aligned}
-\vec{r}_{n+1} &= \vec{r}_n + \vec{v}_n \Delta t + \frac{1}{2} \vec{a}_n \Delta t^2 \\
-\vec{a}_{n+1} &= \vec{a}(\vec{r}_{n+1}) \\
-\vec{v}_{n+1} &= \vec{v}_n + \frac{1}{2} (\vec{a}_n + \vec{a}_{n+1}) \Delta t
-\end{aligned}$$
-
-### 3. Conservation Laws (Monitored in Real Time)
-- **Total Mechanical Energy:**
-  $$E = K + U = \frac{1}{2}\sum_{i=1}^3 m_i |\vec{v}_i|^2 - G \sum_{1 \le i < j \le 3} \frac{m_i m_j}{\sqrt{|\vec{r}_j - \vec{r}_i|^2 + \epsilon^2}}$$
-- **Linear Momentum:**
-  $$\vec{P} = \sum_{i=1}^3 m_i \vec{v}_i = \text{const}$$
-- **Total Angular Momentum:**
-  $$\vec{L} = \sum_{i=1}^3 (\vec{r}_i \times m_i \vec{v}_i) = \text{const}$$
-
-### 4. Deterministic Chaos & Finite-Time Divergence Rate ($\lambda_{\text{FT}}$)
-In the Chaos Lab, a perturbed twin system $B$ is evolved synchronously with identical integrator and timestep decisions from initial separation $\delta_0 = 10^{-6}$:
-$$\lambda_{\text{FT}} \approx \frac{1}{t - t_0} \ln\left( \frac{\|\Delta \vec{r}(t)\|}{\|\Delta \vec{r}(0)\|} \right)$$
-Because the twin trajectories are not periodically renormalized in the live overlay, $\lambda_{\text{FT}}$ is a finite-time positional divergence rate rather than an infinite-time Benettin maximum Lyapunov exponent (`chaos.js` also provides 6N phase-space separation and Benettin renormalization helpers).
-
-### 5. Stable Periodic Choreographies
-
-#### A. Chenciner–Montgomery Figure-Eight Orbit (2000)
-A celebrated zero-angular-momentum ($\mathbf{L} = \mathbf{0}$) choreography where three equal masses trace a single planar figure-8 path.
-- *Literature Context (Simó, 2002):* Numerical Poincaré-map studies in the literature report linear stability for the unperturbed choreography; this application provides a monodromy matrix integrator (`computeMonodromyMatrix`) and one-period recurrence checks rather than a formal KAM tori proof.
-
-#### B. Lagrange's Equilateral Triangle Choreography (1772)
-Three equal masses placed at the vertices of an equilateral triangle rotating uniformly around their barycenter with speed $v = \sqrt{1/\sqrt{3}} \approx 0.75984$ (for $G=1, R=1, m_i=1$) form an **exact rotating central-configuration solution**.
-- **Gascheau Linear Stability Condition:** In the rotating frame, triangular equilibria are linearly stable only when:
-  $$\frac{m_1 m_2 + m_2 m_3 + m_3 m_1}{(m_1 + m_2 + m_3)^2} < \frac{1}{27} \approx 0.037037$$
-  For three equal masses, this ratio is $1/3 > 1/27$, so the equal-mass triangle is an exact periodic orbit that is **not linearly stable** under perturbations (unlike restricted Trojan systems).
+| Figure-Eight Choreography (`Yoshida4`, $T \approx 6.3259$) | Eccentric Kepler Cross-Validation (`SciPy DOP853`) |
+| :---: | :---: |
+| ![Chenciner-Montgomery Figure-Eight orbit and bounded Yoshida4 relative energy error](publication/figures/fig02_figure_eight.png) | ![Analytical vs numerical eccentric Kepler orbit e=0.5 and SciPy DOP853 error](research-paper-revision/FIGURES/fig_kepler_eccentric.png) |
+| **CR3BP Effective Potential & Lagrange Points ($\mu = 0.20$)** | **Work–Precision Diagram (Circular Kepler, $T = 2\pi$)** |
+| ![CR3BP rotating-frame effective potential contours with L1-L5](publication/figures/fig04_cr3bp_potential.png) | ![Log-log global position error vs effective RHS force evaluations](publication/figures/fig09_work_precision.png) |
 
 ---
 
-## 🤖 Next-Gen Physics Copilot Architecture
+## Key Capabilities
 
-The integrated AI Copilot workstation features:
-* **Minimalist UI & Zero Clutter:** Clean, distraction-free conversational experience with secondary tools, live telemetry, and 10 specialized physics modes tucked into a collapsible bottom accessory drawer.
-* **KaTeX LaTeX & Markdown Tables:** Native KaTeX formula typesetting ($...$ and $$...$$) and responsive, sticky-header Markdown tables for all coordinates, masses, and velocities.
-* **Background Simulation Control via Chat:** Type natural language commands such as `"set triangle and run"`, `"run"`, `"pause"`, `"reset"`, or click embedded interactive action chips (`[🔺 Set Triangle & Run]`, `[🌀 Set Figure-8 & Run]`) to manipulate the 3D physics engine instantly.
-* **Performance & Reliability:** In-memory exact-query LRU caching (0ms response time for repeated normalized queries), compact telemetry snapshots (~90 tokens), `Retry-After` & exponential backoff with `AbortSignal` cancellation, `React.memo` component memoization, and user-aware smart autoscroll.
-* **BYOK Security Model:** Users supply their own Groq API key in the in-app Settings modal (stored locally in browser `localStorage`); no shared server secret is embedded in the client bundle.
+| Area | Status | What It Does |
+| :--- | :---: | :--- |
+| **Newtonian Physics Core** | Available | Pairwise symmetric gravity with optional Plummer softening (`softeningSq = ε²`, explicitly distinct from `ε`); exact overlap at `ε² = 0` raises `PhysicsSingularityError`. |
+| **Six Pure-Function Integrators** | Available | Forward Euler (1), Velocity Verlet (2, symplectic), Classical RK4 (4), Yoshida4 (4, symplectic), Adaptive RK4 Step-Doubling, and Dormand–Prince 5(4) (`DOPRI45`). |
+| **Diagnostics & Replay** | Available | Unified `computeSystemDiagnostics()` snapshot (KE, PE, total E, guarded $\delta E$, $\mathbf{P}$, $\mathbf{L}$, COM position/velocity, close-approach warnings labeled non-collision) and `buildReplayConfig()`. |
+| **3D Visualization** | Available | Three.js/WebGL viewport, trajectory trails, velocity vectors, `L1–L5` markers, and **SpaceGrid** bounded scalar Newtonian potential relief (*not* spacetime curvature). |
+| **CR3BP & Chaos Analysis** | Available | Rotating-frame Jacobi constant (explicitly labeled `EST.` outside circular primary assumptions), analytical variational Jacobian ($< 10^{-8}$ vs. central FD), Poincaré cubic Hermite refinement, and finite-time Lyapunov estimates ($\lambda_{\text{FT}}$). |
+| **Orbit Presets** | Available | Figure-Eight, Lagrange Equilateral Triangle, Sun–Earth–Jupiter (`Msun/AU/yr`), Solar System (`JPL J2000.0` DE441 3-body subset), Hierarchical Triple, Equal-Mass Chaos, and Restricted 3-Body. |
+| **Standalone Project JARVIS** | Available | Persistent left-side voice/command dock **independent of Copilot chat** (zero chat history writes, zero IndexedDB). 70 allowlisted tools, English/Hindi (Devanagari)/Hinglish normalization, and `fuse.js@7.5.0` fuzzy matching. |
+| **AI Physics Copilot** | Available (optional) | Lazy-loaded Groq-backed chat with KaTeX math and Markdown tables via server-side `api/chat.js` (API keys never bundled in client code). |
+| **Dataset & ML Baselines** | Experimental | Deterministic v1.0.0 schema (`tbd-sample-reference-v1`, SHA-256 verified) with leak-free grouped splits and pure-NumPy Ridge/MLP baselines (honestly reported: neither beats `constant-velocity-v1` or `classical-rk4-ref`). |
+| **Quantum Lab** | Educational | Exact noise-free **classical CPU** 1–4 qubit statevector simulator + QAOA-inspired toy demo (`hardwareExecuted: false`, `quantumAdvantageClaimed: false`). |
 
----
-
-## ⚡ Performance & Asset Architecture
-
-### 1. 3D GLB Optimization Pipeline
-The celestial 3D models were converted and packed with 4-byte binary chunk alignments:
-* **Sun (`sun.glb`)**: 566 KB (73% size reduction) with solar emissive maps.
-* **Jupiter (`realistic_jupiter.glb`)**: 867 KB, high-contrast PBR banded atmospheric textures that remain brightly visible in pitch-black space.
-* **Mars (`mars.glb`)**: 749 KB (94.5% size reduction) with 1K optimized normal, roughness, and specular maps.
-* **Total Combined 3D Payload**: **2.18 MB** (down from initial ~34 MB).
-
-### 2. Network Delivery & Browser Caching
-* **Parallel Preload Hints**: `<link rel="preload" as="fetch" crossorigin="anonymous">` in `index.html` initiates parallel background asset downloads before script execution.
-* **Immutable Caching**: Vercel configuration serves models with `Cache-Control: public, max-age=31536000, immutable`, enabling 0ms subsequent loads from disk cache.
-* **In-Memory Promise Cache**: `getCachedGLTF()` ensures subsequent preset switches or resets resolve instantly without repeated parsing.
-
-### 3. Deep-Space Pure White Starfield
-* Replaced irregular colored and orange particle clusters with a layered 4-tier astronomical starfield ($N = 5,700$ stars) rendered in pure crisp white (`0xffffff`) with natural depth attenuation.
-* Replaced distracting colored nebula particles with subtle, faint silver cosmic stardust (`size: 0.9, opacity: 0.12`).
-
-### 4. Zero-Allocation Numerical Routines
-* `computeAccelerations` utilizes scalar loop variables without intermediate object allocations.
-* `computeSeparation` directly computes Euclidean coordinate distances without array allocations, eliminating garbage collector pauses during 60–144 FPS simulations.
+*Also included:* Procedural Web Audio telemetry sonification (**not** gravitational-wave signals).
 
 ---
 
-## 🛠️ Project Structure
+## Numerical Model & Integrators
 
-```
-three-body-dynamics/
-├── index.html                # Application entry HTML with GLB preload hints & fonts
-├── package.json              # Dependencies and build scripts
-├── vercel.json               # Vercel deployment with immutable Cache-Control headers
-├── vite.config.js            # Vite build configuration with chunk splitting
-├── scripts/
-│   ├── optimize-models.py    # Python GLB texture compression & repacking utility
-│   └── test-physics-integrity.js  # Automated physics unit test suite
-├── public/
-│   ├── images/               # Textures and landing page imagery
-│   └── models/               # Optimized 3D GLB files (sun.glb, realistic_jupiter.glb, mars.glb)
-└── src/
-    ├── App.jsx               # Master orchestrator component and simulation lifecycle
-    ├── main.jsx              # React root mount
-    ├── index.css             # Theme tokens, custom dark scrollbars, and glows
-    ├── physics/              # Pure mathematical and physics algorithms
-    │   ├── vectorMath.js     # 3D vector arithmetic (pure math, 0 dependencies)
-    │   ├── gravity.js        # Newtonian mutual gravity, potential, and fields
-    │   ├── integrators.js    # Euler, Velocity Verlet, RK4, step-doubling adaptive
-    │   ├── conservation.js   # Energy, momentum, COM, and distance metrics
-    │   ├── chaos.js          # Phase-space divergence and Lyapunov calculation
-    │   ├── presets.js        # Figure-8, Solar System, Chaos, Lagrange configurations
-    │   ├── lagrange.js       # Real-time L1-L5 Lagrange equilibrium point solver
-    │   └── index.js          # Barrel export
-    ├── constants/            # Physical constants and configuration
-    │   ├── bodies.js         # Textures, models, colors, radius, spin rates, trail buffers
-    │   ├── cameraModes.js    # 9 camera tracking modes
-    │   ├── exportKeys.js     # Telemetry CSV/JSON headers
-    │   ├── shortcuts.js      # Hotkey definitions
-    │   └── index.js          # Barrel export
-    ├── services/             # External integration and export services
-    │   ├── aiService.js      # Groq API client with state snapshotting & NLP control
-    │   ├── speechService.js  # Web Speech API text-to-speech synthesis
-    │   ├── audioService.js   # Procedural Web Audio gravitational wave sonification
-    │   └── exportService.js  # CSV/JSON file generation and canvas screenshots
-    ├── hooks/                # Custom React hooks
-    │   ├── useThreeSimulation.js   # Three.js scene, renderer, particle loop, controls
-    │   └── useKeyboardShortcuts.js # Global hotkey listeners
-    └── components/           # UI component layer
-        ├── common/           # Buttons, numeric inputs, section layouts, toggles
-        ├── hud/              # WarningCard, WarningNotificationManager
-        ├── overlay/          # Welcome screen, shortcuts modal, WebGL error fallback
-        ├── panels/           # Top status bar, bottom transport bar, control panels
-        ├── analysis/         # Telemetry drawer & scalable SVG MultiLineChart
-        └── chat/             # Groq AI tutor panel & API key configuration modal
+Accelerations follow Newtonian gravity with optional Plummer softening (`src/physics/gravity.js`):
+
+$$\ddot{\mathbf{r}}_i = G \sum_{j \ne i} m_j \frac{\mathbf{r}_j - \mathbf{r}_i}{\left(|\mathbf{r}_j - \mathbf{r}_i|^2 + \epsilon^2\right)^{3/2}}$$
+
+| Integrator | Formal Order | Fixed-Step Symplectic? | Observed Kepler Order (`T = 0.8`) | Notes |
+| :--- | :---: | :---: | :---: | :--- |
+| Forward Euler (`stepEuler`) | 1 | No | `0.964` | Educational baseline; rapid secular energy growth |
+| Velocity Verlet (`stepVelocityVerlet`) | 2 | Yes | `2.000` | Time-reversible; symplectic defect `~1e-11` |
+| Classical RK4 (`stepRK4`) | 4 | No | `4.025` | High short-term accuracy; defect `1.4e-5` |
+| Yoshida4 (`stepYoshida4`) | 4 | Yes | `4.000` | Symmetric composition; negative substep $w_0 < 0$ |
+| Adaptive Step-Doubling (`stepDoubling`) | 4 (5 ctrl) | No | — | 6N RMS error control; breaks symplecticity |
+| Dormand–Prince (`stepDOPRI45`) | 5 (4 ctrl) | No | — | 7-stage FSAL with cubic Hermite dense output |
+
+**Independent Cross-Validation (`SciPy DOP853`, `rtol=1e-13, atol=1e-14`):**  
+- **Eccentric Kepler ($e=0.5$, $M = E - e\sin E$):** `DOP853` matches exact analytical orbit to **`4.51e-12`**; Verlet and Yoshida4 conserve angular momentum to **`< 9e-16`**.
+- **Figure-Eight ($T = 6.32591398$, $N=1200$):** `RK4` matches `DOP853` to **`7.32e-9`**, `Yoshida4` to **`3.11e-8`**.
+- **Lagrange Equal-Mass Triangle:** Rigid rotation closes to **`3.19e-13`**, yet is **linearly unstable** under Gascheau's criterion ($K = 1/3 > 1/27$, distinct from restricted Trojan $\mu_{\text{Routh}} \approx 0.03852$).
+
+See [research-paper-revision/RESEARCH_PAPER_REVISED.pdf](research-paper-revision/RESEARCH_PAPER_REVISED.pdf) and [EXPERIMENT_RESULTS/results_xxii.json](research-paper-revision/EXPERIMENT_RESULTS/results_xxii.json) for full data.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Public["Public SEO Routes\n/ , /learn , /science\n(No Three.js / KaTeX)"] --> App["Lazy /app Workspace\nReact 18 + Three.js WebGL"]
+  App --> Worker["Physics Web Worker\nCPU ODEs + Diagnostics"]
+  App --> Jarvis["Standalone JARVIS Dock\n70 Tools + Hinglish + Fuse.js\n(In-RAM, Zero Chat Writes)"]
+  App --> Copilot["Lazy Physics Copilot\nKaTeX + IndexedDB History"]
+  Copilot --> API["Serverless api/chat.js\nServer-side GROQ_API_KEY"]
 ```
 
 ---
 
-## 🧪 Testing & Validation
+## Quick Start
 
-The repository includes automated test suites for physics invariants, AI command parsing, and data exports, plus a GitHub Actions CI workflow (`.github/workflows/ci.yml`):
+**Prerequisites:** Node.js 20+ (verified on `v24.19.0`) and npm. Python 3.11+ is optional (for `scientific/` ML tests and Typst/figure scripts).
 
-```bash
-npm test          # Runs physics, AI service, and export test suites
-npm run build     # Verifies production Vite + Tailwind CSS bundle
-```
-
-### Verified Test Suites:
-1. **Physics & Mathematical Integrity (`scripts/test-physics-integrity.js`)**:
-   - Vector arithmetic, zero-allocation potential equivalence, and softening consistency (`SOFTENING_SQ = 1e-4`, finite-difference potential-gradient check).
-   - Pair-force symmetry (Newton's 3rd law), linear momentum, and angular momentum conservation.
-   - RK4 (4th-order) and Euler (1st-order) convergence rates, Velocity Verlet time reversibility, and adaptive RK4 step-doubling normalized error + bounded step controller.
-   - Figure-8 planarity ($z = 0, v_z = 0$) and one-period recurrence ($T \approx 6.3259$, unsoftened).
-   - Lagrange CR3BP collinear root residuals ($< 10^{-10}$) and Gascheau stability classification.
-   - Chaos twin 6N phase-space separation and Benettin renormalization.
-2. **AI Service & Command Parser (`scripts/test-ai-service.js`)**:
-   - `<think>` tag stripping, system prompts, telemetry snapshots, natural-language simulation commands, and truthful BYOK configuration status.
-3. **Export Service (`scripts/test-export-service.js`)**:
-   - Empty history export, CSV header/row alignment, JSON parseability, and non-finite (`NaN`) handling.
-
----
-
-## ⚡ Getting Started
-
-### 1. Clone the repository
 ```bash
 git clone https://github.com/StrangerLooter/three-body-dynamics.git
 cd three-body-dynamics
-```
-
-### 2. Install dependencies
-```bash
 npm install
+npm run dev          # Local dev server (http://localhost:5173/app)
 ```
 
-### 3. Setup environment variables (Optional)
+### Verification & Build Commands
+
 ```bash
-cp .env.example .env
-```
-Add your free Groq API key in `.env` or configure it directly in the in-app settings (⚙):
-```env
-VITE_GROQ_API_KEY=your_groq_api_key_here
+npm test                                      # 25 automated Node verification suites
+npm run build                                 # Vite production build + 10 SEO HTML shells
+node scripts/generate-sample-dataset.mjs --check  # Deterministic SHA-256 fixture check
+cd scientific && python -m pytest -q          # 15 pure-NumPy ML baseline tests (optional)
+python research-paper-revision/run_experiments.py # SciPy DOP853 cross-validation (optional)
 ```
 
-### 4. Start local development server
-```bash
-npm run dev
-```
+### Optional Server-Side AI Configuration
 
-### 5. Build for production
-```bash
-npm run build
-```
+The simulator runs completely without an API key. For the optional AI Copilot, configure `GROQ_API_KEY` **server-side** in your Vercel environment (or `.env.local` for local serverless testing)—never expose API keys in client bundles.
 
 ---
 
-## ⌨️ Keyboard Shortcuts
+## Documentation Hub
 
-| Key | Action |
-|---|---|
-| `SPACE` | Play / Pause simulation |
-| `R` | Reset to initial conditions |
-| `F` | Focus camera on selected body |
-| `C` | Cycle through 9 camera modes |
-| `T` | Toggle Trajectory Trails |
-| `V` | Toggle velocity vector arrows |
-| `L` | Toggle Lagrange equilibrium points ($L_1–L_5$) |
-| `M` | Toggle audio sonification & cosmic drone |
-| `A` | Toggle analysis telemetry drawer |
-| `?` | Toggle keyboard shortcuts overlay |
-| `ESC` | Close active modals / drawers |
+| Topic | Link |
+| :--- | :--- |
+| Revised Research Paper (Typst Vector PDF) | [research-paper-revision/RESEARCH_PAPER_REVISED.pdf](research-paper-revision/RESEARCH_PAPER_REVISED.pdf) |
+| Research Monograph & Multi-Format Exports | [publication/](publication/) |
+| Scientific Validation & Accuracy Reports | [docs/SCIENTIFIC_VALIDATION_REPORT.md](docs/SCIENTIFIC_VALIDATION_REPORT.md) · [docs/INTEGRATOR_ACCURACY_REPORT.md](docs/INTEGRATOR_ACCURACY_REPORT.md) |
+| Conservation, CR3BP & Ephemeris Provenance | [docs/CONSERVATION_LAWS.md](docs/CONSERVATION_LAWS.md) · [docs/CR3BP_MODEL_AND_ASSUMPTIONS.md](docs/CR3BP_MODEL_AND_ASSUMPTIONS.md) · [docs/EPHEMERIS_PROVENANCE.md](docs/EPHEMERIS_PROVENANCE.md) |
+| Project JARVIS Architecture & Privacy | [docs/JARVIS_TARGET_ARCHITECTURE.md](docs/JARVIS_TARGET_ARCHITECTURE.md) · [docs/JARVIS_PRIVACY_AND_STORAGE_XXI.md](docs/JARVIS_PRIVACY_AND_STORAGE_XXI.md) |
+| Open-Source Audit & Upgrade Roadmap | [docs/JARVIS_OPEN_SOURCE_INTEGRATION_AUDIT.md](docs/JARVIS_OPEN_SOURCE_INTEGRATION_AUDIT.md) · [docs/PROJECT_UPGRADE_ROADMAP.md](docs/PROJECT_UPGRADE_ROADMAP.md) |
+| Dataset Specification & Model Cards | [docs/SCIENTIFIC_DATASET_SPECIFICATION.md](docs/SCIENTIFIC_DATASET_SPECIFICATION.md) · [docs/NEURAL_LAB_MODEL_CARDS.md](docs/NEURAL_LAB_MODEL_CARDS.md) |
+| README Audit & 22-Repo Research Notes | [docs/README_AUDIT.md](docs/README_AUDIT.md) · [docs/README_RESEARCH_NOTES.md](docs/README_RESEARCH_NOTES.md) |
 
 ---
 
-## 👤 Creator & Academic Supervision
+## Known Limitations & Roadmap
 
-- **Creator & Lead Developer:** **Ram Vishwakarma** — B.Sc. Physics Student, Institute for Excellence in Higher Education (IEHE), Bhopal ([GitHub](https://github.com/StrangerLooter))
-- **Academic Supervisor:** **Dr. Benoy Kumar Sinha** — Professor, Department of Physics & Electronics, Institute for Excellence in Higher Education (IEHE), Bhopal
+- **Physical scope:** Point-mass Newtonian gravity only (no General Relativity, tides, radiation pressure, or physical mergers).
+- **External solver gap:** `REBOUND` is not installed in the current environment; independent cross-checks use `SciPy DOP853` and analytical Kepler solutions.
+- **Voice privacy & hardware:** Browser `SpeechRecognition` is labeled `browser-uncertain` (may use browser/OS cloud services); real-microphone Hindi/Hinglish WER and Kokoro-82M cold-start latency remain unmeasured.
+- **Planned next releases:** Extended integrator comparison UI (Release B), Chaos Lab sweep UI (Release C), Experiment Lab comparison dashboard (Release D), pairwise force decomposition vectors (Release E), and optional local-first Whisper/WebLLM adapters.
 
-*Department of Physics & Electronics, Institute for Excellence in Higher Education (IEHE), Bhopal — 2026*
+---
+
+## License, Citation & Contact
+
+- **License:** No formal `LICENSE` file is currently present in the repository root. All rights reserved by the owner unless otherwise specified; do not redistribute as OSI open source without an explicit license.
+- **Suggested citation (academic draft, no DOI assigned):**
+  ```text
+  Vishwakarma, R. (2026). Three-Body Dynamics: An Interactive Computational Framework for
+  Newtonian Three-Body Simulation, Independent Verification, and Analysis.
+  B.Sc. Physics Major Project (Supervisor: Dr. Benoy Kumar Sinha), IEHE Bhopal.
+  https://github.com/StrangerLooter/three-body-dynamics
+  ```
+- **Issues & feedback:** [GitHub Issues](https://github.com/StrangerLooter/three-body-dynamics/issues)
