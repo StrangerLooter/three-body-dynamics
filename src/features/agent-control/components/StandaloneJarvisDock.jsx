@@ -1,6 +1,9 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import { useAgentControl } from '../hooks/useAgentControl.js';
 import { VoiceControlPanel } from './VoiceControlPanel.jsx';
+import { ReactiveJarvisOrb } from './ReactiveJarvisOrb.jsx';
+import { useLiveVoiceSession } from '../voice/useLiveVoiceSession.js';
+import { DEFAULT_VOICE_MODE, LIVE_VOICE_OPTIONS, DEFAULT_LIVE_VOICE } from '../voice/voiceModeConfig.js';
 import { speechManager } from '../../../services/speech/index.js';
 import { getSttProvider } from '../../../services/speech/stt/providerRegistry.js';
 
@@ -21,6 +24,8 @@ const LANGUAGE_MODES = Object.freeze([
 export function StandaloneJarvisDock({ adapter }) {
   const [panelOpen, setPanelOpen] = useState(false);
   const [langMode, setLangMode] = useState('auto');
+  const [voiceMode, setVoiceMode] = useState(DEFAULT_VOICE_MODE);
+  const [liveVoice, setLiveVoice] = useState(DEFAULT_LIVE_VOICE);
   const [cmdInput, setCmdInput] = useState('');
   const [lastActivity, setLastActivity] = useState(null); // ephemeral RAM only
   const inputRef = useRef(null);
@@ -31,11 +36,34 @@ export function StandaloneJarvisDock({ adapter }) {
     onTranscriptTurn: null, // Strict separation: never calls appendLocalTurn or IndexedDB
   });
 
+  const handleFallbackToClassic = useCallback((msg) => {
+    setVoiceMode('classic');
+    setLastActivity({ heard: 'Live mode', status: msg || 'Switched to Classic mode.' });
+  }, []);
+
+  const live = useLiveVoiceSession({
+    runtime: agent.runtime,
+    adapter,
+    onFallbackToClassic: handleFallbackToClassic,
+    onReceipt: setLastActivity,
+  });
+
   const activeProvider = getSttProvider('browser-stt');
-  const isActive = Boolean(agent.voiceState?.active);
+  const isClassicActive = Boolean(agent.voiceState?.active);
+  const isActive = isClassicActive || live.isLiveActive;
   const isMuted = Boolean(agent.voiceState?.muted);
   const hasPendingConfirm = Boolean(agent.status?.pendingConfirmation);
   const showPanel = panelOpen || hasPendingConfirm;
+
+  const orbState = hasPendingConfirm
+    ? 'confirm'
+    : live.liveError && voiceMode === 'live'
+    ? 'error'
+    : live.isLiveActive
+    ? live.liveState
+    : isClassicActive && !isMuted
+    ? 'listening'
+    : 'idle';
 
   const handleLanguageChange = (modeId) => {
     setLangMode(modeId);
@@ -72,7 +100,18 @@ export function StandaloneJarvisDock({ adapter }) {
 
   const handleStopAndClear = () => {
     agent.stopVoice?.();
+    live.stopLive?.();
     setLastActivity(null);
+  };
+
+  const handleVoiceModeChange = (nextMode) => {
+    if (nextMode === voiceMode) return;
+    if (nextMode === 'live') {
+      agent.stopVoice?.();
+    } else {
+      live.stopLive?.();
+    }
+    setVoiceMode(nextMode);
   };
 
   if (!adapter) return null;
@@ -103,19 +142,14 @@ export function StandaloneJarvisDock({ adapter }) {
             : 'border-white/20 bg-[#0A0D14]/90 text-slate-200 hover:border-cyan-400/60 hover:text-cyan-100'
         }`}
       >
-        <span
-          className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-            hasPendingConfirm
-              ? 'bg-amber-400 motion-safe:animate-pulse'
-              : isActive
-              ? isMuted
-                ? 'bg-slate-400'
-                : 'bg-cyan-400 shadow-[0_0_10px_#22d3ee] motion-safe:animate-pulse'
-              : 'bg-slate-500'
-          }`}
-          aria-hidden="true"
+        <ReactiveJarvisOrb
+          state={orbState}
+          getLevel={live.isLiveActive ? live.getOutputLevel : null}
+          size={20}
         />
-        <span className="font-semibold hidden sm:inline">JARVIS</span>
+        <span className="font-semibold hidden sm:inline">
+          {live.isLiveActive ? 'JARVIS LIVE' : 'JARVIS'}
+        </span>
       </button>
 
       {/* Independent Standalone JARVIS Control Panel (NOT a chatbot, zero chat history) */}
@@ -134,9 +168,17 @@ export function StandaloneJarvisDock({ adapter }) {
               </span>
               <span
                 className="px-1.5 py-0.5 rounded border border-white/15 bg-white/5 text-[8px] text-slate-300 shrink-0"
-                title={activeProvider?.note || 'Browser STT may use cloud services'}
+                title={
+                  voiceMode === 'live'
+                    ? 'Gemini Live streams microphone audio over WebSocket via ephemeral token.'
+                    : activeProvider?.note || 'Browser STT may use cloud services'
+                }
               >
-                {activeProvider?.privacy === 'local' ? 'LOCAL STT' : 'BROWSER STT · CLOUD?'}
+                {voiceMode === 'live'
+                  ? 'GEMINI LIVE · CLOUD'
+                  : activeProvider?.privacy === 'local'
+                  ? 'LOCAL STT'
+                  : 'BROWSER STT · CLOUD?'}
               </span>
             </div>
             <button
@@ -150,22 +192,115 @@ export function StandaloneJarvisDock({ adapter }) {
             </button>
           </div>
 
-          {/* Language Mode Selector */}
-          <div className="px-3 py-1.5 border-b border-[#1D2230] bg-[#0A0D15] flex items-center justify-between gap-2 shrink-0">
-            <span className="text-[9px] text-slate-400">Language:</span>
-            <select
-              aria-label="JARVIS speech language mode"
-              value={langMode}
-              onChange={(e) => handleLanguageChange(e.target.value)}
-              className="bg-[#07090F] border border-[#2C3346] text-cyan-200 px-1.5 py-0.5 rounded text-[9px] focus:border-cyan-400 focus:outline-none"
-            >
-              {LANGUAGE_MODES.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
+          {/* Voice Mode & Language Selector */}
+          <div className="px-3 py-1.5 border-b border-[#1D2230] bg-[#0A0D15] flex items-center justify-between gap-2 shrink-0 flex-wrap">
+            <div className="flex items-center gap-1" role="group" aria-label="JARVIS voice mode">
+              <button
+                type="button"
+                onClick={() => handleVoiceModeChange('classic')}
+                className={`px-1.5 py-0.5 rounded text-[9px] border ${
+                  voiceMode === 'classic'
+                    ? 'border-cyan-400/70 bg-cyan-500/20 text-cyan-200'
+                    : 'border-white/10 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Classic
+              </button>
+              <button
+                type="button"
+                onClick={() => handleVoiceModeChange('live')}
+                className={`px-1.5 py-0.5 rounded text-[9px] border ${
+                  voiceMode === 'live'
+                    ? 'border-emerald-400/70 bg-emerald-500/20 text-emerald-200'
+                    : 'border-white/10 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Live{live.liveAvailable === false ? ' (n/a)' : ''}
+              </button>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[9px] text-slate-400">Lang:</span>
+              <select
+                aria-label="JARVIS speech language mode"
+                value={langMode}
+                onChange={(e) => handleLanguageChange(e.target.value)}
+                className="bg-[#07090F] border border-[#2C3346] text-cyan-200 px-1.5 py-0.5 rounded text-[9px] focus:border-cyan-400 focus:outline-none"
+              >
+                {LANGUAGE_MODES.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
+
+          {/* Optional Gemini Live Controls */}
+          {voiceMode === 'live' && (
+            <div className="px-3 py-2 border-b border-[#1D2230] bg-[#071216] space-y-1.5 shrink-0">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <ReactiveJarvisOrb state={orbState} getLevel={live.getOutputLevel} size={24} />
+                  <span className="text-[9px] text-emerald-200 uppercase tracking-wider">
+                    {live.liveState}
+                  </span>
+                </div>
+                <select
+                  aria-label="Gemini Live voice"
+                  value={liveVoice}
+                  onChange={(e) => setLiveVoice(e.target.value)}
+                  disabled={live.isLiveActive}
+                  className="bg-[#07090F] border border-[#2C3346] text-slate-200 px-1.5 py-0.5 rounded text-[9px]"
+                >
+                  {LIVE_VOICE_OPTIONS.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.id} ({v.style})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {!live.isLiveActive ? (
+                  <button
+                    type="button"
+                    onClick={() => live.startLive({ voice: liveVoice })}
+                    disabled={live.liveAvailable === false}
+                    className="flex-1 px-2 py-1 rounded border border-emerald-400/70 bg-emerald-500/20 text-emerald-100 hover:bg-emerald-500/30 disabled:opacity-40 text-[9px] font-semibold"
+                  >
+                    {live.liveAvailable === false ? 'Live Key Not Configured' : 'Start Live Call'}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={live.stopLive}
+                    className="flex-1 px-2 py-1 rounded border border-rose-400/70 bg-rose-500/20 text-rose-100 hover:bg-rose-500/30 text-[9px] font-semibold"
+                  >
+                    Hang Up Live Call
+                  </button>
+                )}
+                <label
+                  className="flex items-center gap-1 text-[8px] text-slate-400 cursor-pointer"
+                  title="Local RMS barge-in works best with headphones"
+                >
+                  <input
+                    type="checkbox"
+                    checked={live.localCutInEnabled}
+                    onChange={(e) => live.setLocalCutInEnabled(e.target.checked)}
+                    className="accent-emerald-400"
+                  />
+                  Cut-in
+                </label>
+              </div>
+              {live.liveCaption && (
+                <div className="text-[9px] text-slate-200 leading-snug max-h-14 overflow-y-auto">
+                  {live.liveCaption}
+                </div>
+              )}
+              {live.liveError && (
+                <div className="text-[8px] text-amber-300 leading-snug">{live.liveError}</div>
+              )}
+            </div>
+          )}
 
           {/* Reused Governed VoiceControlPanel */}
           <div className="overflow-y-auto custom-scrollbar">
